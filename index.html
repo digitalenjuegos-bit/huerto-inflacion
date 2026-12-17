@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Huerto contra la Inflación</title>
+<link rel="stylesheet" href="base/base.css">
+<link rel="stylesheet" href="juego/juego.css">
+</head>
+<body class="ev-page mm-body en-portada">
+<canvas id="mmEscena" aria-label="Huerto frente al mercado"></canvas>
+
+<!-- Portada: logo, menú de inicio de la base y cómo jugar -->
+<section class="mm-portada" id="portada">
+  <h1 class="mm-logo"><span>HUERTO</span><small>CONTRA LA</small><span>INFLACIÓN</span></h1>
+  <p class="mm-lema">Responde · Planta · Defiende el mercado</p>
+  <div id="inicio"></div>
+  <div class="mm-portada-row"><button class="ev-btn azul" id="mmComo" type="button">CÓMO JUGAR</button></div>
+  <p class="mm-pie">5 CALLES · 4 VERDURAS · 1 INTENTO</p>
+</section>
+<div class="ev-overlay" id="mmComoCapa" hidden role="dialog" aria-modal="true">
+  <div class="ev-card mm-como">
+    <h2>CÓMO JUGAR</h2>
+    <ol>
+      <li><b>Antes de cada oleada respondes una pregunta.</b> Si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos.</li>
+      <li><b>Los monstruos de la inflación</b> avanzan por las 5 calles del huerto hacia los puestos del mercado. Un «!» rojo avisa por dónde entran.</li>
+      <li><b>Planta verduras defensoras:</b> elige una abajo y tócala en una casilla del huerto.</li>
+      <li><b>Cada puesto que alcanzan se cierra.</b> Gana quien acierta más; en empate, quien salva más puestos y detiene más monstruos.</li>
+    </ol>
+    <div class="mm-como-lista">
+      <p><b>🎃 Calabaza Ahorro</b> (50): junta 25 monedas cada pocos segundos. Ahorrar hoy permite invertir mañana.</p>
+      <p><b>🌽 Mazorca Bonos</b> (100): lanza granos-bono contra los monstruos de su calle.</p>
+      <p><b>🥔 Papa Reserva</b> (50): aguanta muchas mordidas y frena el avance.</p>
+      <p><b>🥦 Coliflor Ancla</b> (150): lanza escarcha que congela los precios y frena a los monstruos.</p>
+      <p><b>Monstruos:</b> Inflatón (normal), Especulín (rápido) y Burbujón (con burbuja-escudo).</p>
+    </div>
+    <div class="ev-row"><button class="ev-btn azul" id="mmComoCerrar" type="button">ENTENDIDO</button></div>
+  </div>
+</div>
+
+<!-- Juego -->
+<main id="juego" hidden>
+  <header class="mm-top">
+    <span class="mm-monedas">🪙 <b id="mmMonedas">0</b></span>
+    <span>Oleada <b id="mmOleada">1 / 1</b></span>
+    <span>Puestos <b id="mmPuestos">5</b></span>
+    <span class="mm-det">Detenidas <b id="mmDet">0</b></span>
+    <button class="mm-ico" id="mmMudo" type="button" aria-label="Sonido">🔊</button>
+    <button class="mm-ico mm-rapido" id="mmRapido" type="button" aria-label="Velocidad doble">⏩</button>
+    <button class="mm-ico" id="mmPausa" type="button" aria-label="Pausa">⏸</button>
+  </header>
+  <div class="mm-cartel" id="mmCartel" aria-live="polite"><b></b><small></small></div>
+  <div class="mm-aviso" id="mmAviso" aria-live="polite"></div>
+  <p class="mm-girar">📱↻ Gira el celular para ver el huerto más grande</p>
+  <footer class="mm-bar" id="mmBar"></footer>
+  <div class="ev-overlay" id="mmCapa" hidden><div class="ev-card mm-card" id="mmCard"></div></div>
+</main>
+<div id="final"></div>
+<script type="module" src="juego/juego.js"></script>
+</body>
+</html>

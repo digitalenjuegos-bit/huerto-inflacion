@@ -1,0 +1,32 @@
+/* Sonidos propios, sintetizados con Web Audio (sin archivos). */
+import { LS } from '../base/config.js';
+
+let ctx = null, mudo = localStorage.getItem(LS + 'mudo') === '1';
+function ac() {
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+addEventListener('pointerdown', () => ac(), { once: true, capture: true });
+export const estaMudo = () => mudo;
+export function alternarMudo() { mudo = !mudo; localStorage.setItem(LS + 'mudo', mudo ? '1' : '0'); return mudo; }
+function tono(f, dur, { tipo = 'sine', vol = 0.15, a = 0, fin = null } = {}) {
+  const c = ac(); if (!c || mudo) return;
+  const t = c.currentTime + a, o = c.createOscillator(), g = c.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(f, t); if (fin) o.frequency.exponentialRampToValueAtTime(fin, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+export const sonar = {
+  poner() { tono(260, 0.1, { tipo: 'triangle', vol: 0.18, fin: 180 }); },
+  disparo() { tono(720, 0.05, { tipo: 'square', vol: 0.03, fin: 520 }); },
+  golpe() { tono(180, 0.06, { tipo: 'triangle', vol: 0.06 }); },
+  detenida() { tono(520, 0.08, { tipo: 'triangle', vol: 0.1 }); tono(780, 0.1, { tipo: 'triangle', vol: 0.08, a: 0.06 }); },
+  moneda() { tono(990, 0.06, { tipo: 'square', vol: 0.04 }); tono(1320, 0.08, { tipo: 'square', vol: 0.04, a: 0.05 }); },
+  puesto() { tono(300, 0.25, { tipo: 'sawtooth', vol: 0.08, fin: 120 }); },
+  acierto() { [523, 659, 784].forEach((f, i) => tono(f, 0.16, { tipo: 'triangle', vol: 0.14, a: i * 0.09 })); },
+  fallo() { tono(330, 0.18, { tipo: 'triangle', vol: 0.12 }); tono(247, 0.3, { tipo: 'triangle', vol: 0.12, a: 0.15 }); },
+  oleada() { [392, 392, 523].forEach((f, i) => tono(f, 0.14, { tipo: 'square', vol: 0.05, a: i * 0.16 })); },
+  barrer() { tono(900, 0.35, { tipo: 'sawtooth', vol: 0.05, fin: 200 }); tono(500, 0.3, { tipo: 'triangle', vol: 0.08, a: 0.05, fin: 1000 }); },
+  nada() { tono(150, 0.12, { tipo: 'sawtooth', vol: 0.05 }); }
+};
