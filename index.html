@@ -6,6 +6,9 @@
 <title>Huerto contra la Inflación</title>
 <link rel="stylesheet" href="base/base.css">
 <link rel="stylesheet" href="juego/juego.css">
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body class="ev-page mm-body en-portada">
 <canvas id="mmEscena" aria-label="Huerto frente al mercado"></canvas>
@@ -49,6 +52,7 @@
     <button class="mm-ico mm-rapido" id="mmRapido" type="button" aria-label="Velocidad doble">⏩</button>
     <button class="mm-ico" id="mmPausa" type="button" aria-label="Pausa">⏸</button>
   </header>
+  <div class="mm-barra-ol" id="mmBarraOl" hidden><span>OLEADA 1</span><b><i></i></b><em>🚩</em></div>
   <div class="mm-cartel" id="mmCartel" aria-live="polite"><b></b><small></small></div>
   <div class="mm-aviso" id="mmAviso" aria-live="polite"></div>
   <p class="mm-girar">📱↻ Gira el celular para ver el huerto más grande</p>

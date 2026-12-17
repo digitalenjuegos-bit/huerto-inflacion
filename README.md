@@ -20,9 +20,16 @@ Juego original de defensa por calles (género «defensa por carriles») para Eco
 - Vista previa al pasar el ratón (verde se puede, rojo no) y atajos 1–4, 5 cosechar, Espacio pausa.
 - Portada ilustrada propia: cielo de tormenta de precios, verduras gigantes contra monstruos y una insignia «VS».
 
+## Versión 3D
+
+- Todo se dibuja en 3D con Three.js 0.160 (`juego/escena3d.js`): huerto de surcos, puestos con toldo, barrio con casas y faroles, sombras suaves.
+- Personajes con volumen hechos con formas simples (diseño propio): verduras que respiran y hacen «plop», monstruos que caminan, muerden y se ponen blancos al recibir un grano.
+- La cámara calcula su distancia según la forma de la pantalla para que siempre entren los puestos y las 9 columnas. Los clics se convierten en casilla con un rayo contra el suelo.
+- Si el equipo no tiene WebGL, aparece un aviso.
+
 ## Archivos
 
-- `juego/juego.js`: reglas, dibujo en canvas 2D y bucle. `juego/sonido.js`: sonidos sintetizados. `base/config.js`: id `huerto-inflacion`.
+- `juego/juego.js`: reglas y bucle. `juego/escena3d.js`: escena 3D. `juego/sonido.js`: sonidos sintetizados. `base/config.js`: id `huerto-inflacion`.
 
 ## Probar
 

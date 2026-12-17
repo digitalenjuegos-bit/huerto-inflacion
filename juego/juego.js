@@ -11,6 +11,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import { iniciarEvaluacion } from '../base/estudiante.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
+import { crearEscena } from './escena3d.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -32,235 +33,25 @@ const ALZAS = {
 };
 const DIF = { suave: { vida: 0.8, extra: 0 }, normal: { vida: 1, extra: 1 }, dificil: { vida: 1.25, extra: 2 } };
 
-/* ══════════ Lienzo ══════════ */
-const canvas = $('mmEscena'), ctx = canvas.getContext('2d');
-let W = 0, H = 0, celda = 60, x0 = 0, y0 = 0, dpr = 1;
-function medir() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight; canvas.width = W * dpr; canvas.height = H * dpr;
-  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-  const arriba = 64, abajo = document.body.classList.contains('en-portada') ? 0 : (W < 600 ? 92 : 104);
-  celda = Math.floor(Math.min(W / (COLS + 1.9), (H - arriba - abajo) / FILAS));
-  x0 = Math.round((W - celda * (COLS + 1.9)) / 2 + celda * 1.25);
-  y0 = Math.round(arriba + (H - arriba - abajo - celda * FILAS) / 2);
-}
-addEventListener('resize', medir); medir();
-
-/* ══════════ Dibujo: calle con faroles, huerto, verduras y monstruos (todo propio) ══════════ */
-let barridas = [];   /* escobas en marcha (se declara aquí porque la portada ya dibuja la plaza) */
-const PALETA_TOLDO = ['#e4513f', '#2f7de1', '#f2b632', '#3bb273', '#9b59d0'];
-function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
-function elip(x, y, rx, ry, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fill(); }
-function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
-function ojos(x, y, r, mira = 0, enojo = false) {
-  ctx.fillStyle = '#fff'; circ(x - r * 1.1, y, r); circ(x + r * 1.1, y, r);
-  ctx.fillStyle = '#1b2540'; circ(x - r * 1.1 + mira * r * 0.4, y + r * 0.1, r * 0.5); circ(x + r * 1.1 + mira * r * 0.4, y + r * 0.1, r * 0.5);
-  ctx.fillStyle = '#fff'; circ(x - r * 1.25 + mira * r * 0.4, y - r * 0.15, r * 0.17); circ(x + r * 0.95 + mira * r * 0.4, y - r * 0.15, r * 0.17);
-  if (enojo) { ctx.strokeStyle = '#1b2540'; ctx.lineWidth = Math.max(2, r * 0.35); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x - r * 2, y - r * 1.5); ctx.lineTo(x - r * 0.4, y - r * 0.9); ctx.moveTo(x + r * 2, y - r * 1.5); ctx.lineTo(x + r * 0.4, y - r * 0.9); ctx.stroke(); }
-}
-function sonrisa(x, y, r) { ctx.strokeStyle = '#1b2540'; ctx.lineWidth = Math.max(2, r * 0.25); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y, r, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-function plaza(t) {
-  /* Cielo de atardecer, casas y faroles */
-  const cielo = ctx.createLinearGradient(0, 0, 0, y0);
-  cielo.addColorStop(0, '#7db7e8'); cielo.addColorStop(1, '#ffd9a8');
-  ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, y0);
-  ctx.fillStyle = 'rgba(255,255,255,.75)';
-  const nube = (x, y, s) => { circ(x, y, s); circ(x + s, y - s * 0.4, s * 1.2); circ(x + s * 2.2, y, s); };
-  nube(((t / 90) % (W + 200)) - 100, y0 * 0.25, 18); nube(((t / 140 + W / 2) % (W + 200)) - 100, y0 * 0.45, 14);
-  for (let k = 0; k * 90 < W + 90; k++) {   /* casitas del barrio */
-    const hx = k * 90 - 20, hh = 40 + ((k * 37) % 30);
-    ctx.fillStyle = ['#c98b6b', '#e0b06a', '#9fb3c8', '#d79b9b'][k % 4]; ctx.fillRect(hx, y0 - hh, 70, hh);
-    ctx.fillStyle = '#7a4b3a'; ctx.beginPath(); ctx.moveTo(hx - 6, y0 - hh); ctx.lineTo(hx + 35, y0 - hh - 26); ctx.lineTo(hx + 76, y0 - hh); ctx.fill();
-    ctx.fillStyle = '#fff3c4'; ctx.fillRect(hx + 12, y0 - hh + 12, 12, 12); ctx.fillRect(hx + 44, y0 - hh + 12, 12, 12);
-  }
-  /* Vereda y faroles */
-  ctx.fillStyle = '#b9b2a6'; ctx.fillRect(0, y0 - 10, W, 10);
-  for (let k = 0; k < 4; k++) { const lx = x0 + (k * 3 + 1) * celda; ctx.fillStyle = '#3d4654'; ctx.fillRect(lx, y0 - 70, 5, 62); rr(lx - 7, y0 - 82, 19, 14, 4); ctx.fillStyle = 'rgba(255,224,122,' + (0.7 + 0.3 * Math.sin(t / 400 + k)) + ')'; circ(lx + 2.5, y0 - 75, 5); }
-  /* Huerto: 5 calles de tierra con surcos (no es césped) */
-  ctx.fillStyle = '#d8c3a0'; ctx.fillRect(0, y0, W, H - y0);
-  for (let f = 0; f < FILAS; f++) for (let c = 0; c < COLS; c++) {
-    ctx.fillStyle = (f + c) % 2 ? '#a7744a' : '#b5814f';
-    ctx.fillRect(x0 + c * celda, y0 + f * celda, celda, celda);
-    ctx.fillStyle = 'rgba(70,40,20,.18)';
-    for (let k = 1; k < 4; k++) ctx.fillRect(x0 + c * celda + 4, y0 + f * celda + k * celda / 4, celda - 8, 2);
-  }
-  ctx.fillStyle = '#6e9e3a'; for (let c = 0; c <= COLS; c++) for (let f = 0; f <= FILAS; f++) circ(x0 + c * celda, y0 + f * celda, 2.2);
-  /* Puestos del mercado (a la izquierda): lo que hay que proteger */
-  for (let f = 0; f < FILAS; f++) {
-    const x = x0 - celda * 1.1, y = y0 + f * celda + celda * 0.12, w = celda * 0.95, h = celda * 0.76;
-    const abierto = st.puestos[f];
-    ctx.fillStyle = abierto ? '#fff8ea' : '#cfc6b8'; ctx.fillRect(x, y + h * 0.35, w, h * 0.65);
-    ctx.fillStyle = abierto ? '#8a5a32' : '#9c8f80'; ctx.fillRect(x, y + h * 0.9, w, h * 0.1);
-    for (let k = 0; k < 4; k++) { ctx.fillStyle = abierto ? (k % 2 ? '#fff' : PALETA_TOLDO[f]) : (k % 2 ? '#ddd' : '#a59c90'); ctx.fillRect(x + k * w / 4, y, w / 4, h * 0.36); }
-    if (abierto) { ctx.fillStyle = '#f2b632'; circ(x + w * 0.3, y + h * 0.62, celda * 0.08); ctx.fillStyle = '#3bb273'; circ(x + w * 0.55, y + h * 0.65, celda * 0.08); ctx.fillStyle = '#e4513f'; circ(x + w * 0.76, y + h * 0.62, celda * 0.08); }
-    else { ctx.fillStyle = '#5b5248'; ctx.font = 'bold ' + Math.round(celda * 0.16) + 'px system-ui'; ctx.textAlign = 'center'; ctx.fillText('CERRADO', x + w / 2, y + h * 0.7); }
-    /* Escoba de emergencia: barre la calle una sola vez */
-    const e = st.escobas && st.escobas[f];
-    if (e === true) dibujarEscoba(x0 - celda * 0.05, y0 + f * celda + celda * 0.5, celda * 0.5, 0);
-  }
-  barridas.forEach(b => dibujarEscoba(x0 + b.x * celda, y0 + b.f * celda + celda * 0.5, celda * 0.6, Math.sin(t / 60) * 0.4));
-}
-function dibujarEscoba(x, y, s, giro) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5 + giro);
-  ctx.fillStyle = '#9a6a3a'; ctx.fillRect(-s * 0.05, -s * 0.6, s * 0.1, s * 0.8);
-  ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.moveTo(-s * 0.25, s * 0.15); ctx.lineTo(s * 0.25, s * 0.15); ctx.lineTo(s * 0.32, s * 0.55); ctx.lineTo(-s * 0.32, s * 0.55); ctx.fill();
-  ctx.fillStyle = '#c0392b'; ctx.fillRect(-s * 0.26, s * 0.12, s * 0.52, s * 0.08);
-  ctx.restore();
-}
-/* Verduras defensoras */
-function dibujarInst(i, t) {
-  const x = x0 + i.c * celda, y = y0 + i.f * celda, s = celda;
-  const resp = Math.sin(t / 300 + i.c + i.f) * s * 0.015;   /* respiración */
-  ctx.save(); ctx.translate(x + s / 2, y + s / 2 + resp);
-  if (i.golpeT > 0) ctx.translate((Math.random() - 0.5) * 3, 0);
-  const nace = i.nace != null ? Math.min(1, (t - i.nace) / 260) : 1;   /* «plop» al plantar */
-  const sx = (1 + Math.sin(nace * Math.PI) * 0.25) * (i.golpeT > 0 ? 1.06 : 1), sy = (0.6 + 0.4 * nace) * (i.golpeT > 0 ? 0.94 : 1);
-  ctx.translate(0, s * 0.38); ctx.scale(sx, sy); ctx.translate(0, -s * 0.38);
-  ctx.fillStyle = 'rgba(0,0,0,.15)'; elip(0, s * 0.38, s * 0.3, s * 0.07);
-  if (i.tipo === 'taller') {   /* Calabaza Ahorro: calabaza-alcancía con ranura y moneda */
-    ctx.fillStyle = '#e97f1e'; elip(-s * 0.15, s * 0.08, s * 0.17, s * 0.27); elip(s * 0.15, s * 0.08, s * 0.17, s * 0.27);
-    ctx.fillStyle = '#f59a3a'; elip(0, s * 0.08, s * 0.2, s * 0.29);
-    ctx.fillStyle = '#4f7d24'; rr(-s * 0.04, -s * 0.3, s * 0.08, s * 0.12, 3);
-    ctx.fillStyle = '#7a3d0c'; rr(-s * 0.1, -s * 0.19, s * 0.2, s * 0.035, 2);   /* ranura */
-    const sube = ((t / 700 + i.c * 0.3) % 1); ctx.globalAlpha = 1 - sube; ctx.fillStyle = '#ffd35a'; circ(0, -s * 0.24 - sube * s * 0.25, s * 0.07); ctx.globalAlpha = 1;
-    ojos(0, s * 0.02, s * 0.055); sonrisa(0, s * 0.1, s * 0.07);
-  } else if (i.tipo === 'torre') {   /* Mazorca Bonos: maíz con boca-cañón */
-    ctx.fillStyle = '#6fae3c'; ctx.beginPath(); ctx.moveTo(-s * 0.22, s * 0.34); ctx.quadraticCurveTo(-s * 0.3, -s * 0.05, -s * 0.05, -s * 0.15); ctx.lineTo(-s * 0.02, s * 0.34); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(s * 0.2, s * 0.34); ctx.quadraticCurveTo(s * 0.26, s * 0.0, s * 0.06, -s * 0.12); ctx.lineTo(0, s * 0.34); ctx.fill();
-    ctx.fillStyle = '#f5cf3a'; elip(0, -s * 0.02, s * 0.15, s * 0.32);
-    ctx.fillStyle = '#e3b520'; for (let k = -2; k <= 2; k++) for (let j = -1; j <= 1; j++) circ(j * s * 0.07, k * s * 0.1 - s * 0.02, s * 0.025);
-    ctx.fillStyle = '#fff3a8'; elip(-s * 0.05, -s * 0.18, s * 0.03, s * 0.07);
-    ojos(0, -s * 0.12, s * 0.05, 1);
-    ctx.fillStyle = '#7a4a10'; elip(s * 0.08, s * 0.02, s * 0.06, s * 0.045);   /* boca que dispara */
-  } else if (i.tipo === 'muro') {   /* Papa Reserva: papa grande con casco de alcancía */
-    const dano = 1 - i.vida / INST.muro.vida;
-    ctx.fillStyle = '#c9995a'; elip(0, s * 0.05, s * 0.3, s * 0.33);
-    ctx.fillStyle = '#b08045'; circ(-s * 0.15, s * 0.2, s * 0.03); circ(s * 0.12, s * 0.25, s * 0.025); circ(s * 0.18, -s * 0.05, s * 0.025);
-    ctx.fillStyle = '#8a95a3'; ctx.beginPath(); ctx.arc(0, -s * 0.12, s * 0.24, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffd35a'; circ(0, -s * 0.24, s * 0.055);
-    ojos(0, 0, s * 0.055, -0.3, true); ctx.fillStyle = '#5a3a1a'; rr(-s * 0.07, s * 0.13, s * 0.14, s * 0.03, 2);
-    if (dano > 0.4) { ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s * 0.1, s * 0.0); ctx.lineTo(s * 0.18, s * 0.12); ctx.lineTo(s * 0.12, s * 0.22); ctx.stroke(); }
-  } else if (i.tipo === 'ancla') {   /* Coliflor Ancla: coliflor escarchada con bufanda */
-    ctx.fillStyle = '#5f9e3a'; elip(-s * 0.2, s * 0.18, s * 0.12, s * 0.2, 0.5); elip(s * 0.2, s * 0.18, s * 0.12, s * 0.2, -0.5);
-    ctx.fillStyle = '#eef7fb'; [[0, -0.12, 0.17], [-0.15, -0.02, 0.14], [0.15, -0.02, 0.14], [-0.08, 0.08, 0.15], [0.08, 0.08, 0.15]].forEach(([a, b, r]) => circ(a * s, b * s, r * s));
-    ctx.fillStyle = '#bfe6f5'; circ(-s * 0.06, -s * 0.18, s * 0.04); circ(s * 0.1, -s * 0.08, s * 0.035);
-    ctx.fillStyle = '#2f7de1'; rr(-s * 0.18, s * 0.17, s * 0.36, s * 0.07, 3); rr(s * 0.08, s * 0.2, s * 0.07, s * 0.14, 2);
-    ojos(0, 0.02 * s, s * 0.05, 1); ctx.fillStyle = '#1b2540'; circ(s * 0.03, s * 0.11, s * 0.025);
-  }
-  if (i.vida < INST[i.tipo].vida) { ctx.fillStyle = '#0005'; ctx.fillRect(-s * 0.3, s * 0.42, s * 0.6, 5); ctx.fillStyle = '#3bb273'; ctx.fillRect(-s * 0.3, s * 0.42, s * 0.6 * Math.max(0, i.vida) / INST[i.tipo].vida, 5); }
-  ctx.restore();
-}
-/* Monstruos de la inflación */
-function dibujarAlza(a, t) {
-  const d = ALZAS[a.tipo], s = celda, x = x0 + a.x * celda, y = y0 + a.f * celda + s / 2;
-  const paso = Math.sin(t / 140 + a.id * 1.7), r = s * (a.tipo === 'veloz' ? 0.2 : a.tipo === 'blindada' ? 0.29 : 0.24);
-  const color = a.golpeT > 0 ? '#fff' : (a.lentoT > 0 ? '#9fd9ee' : d.color), oscuro = a.lentoT > 0 ? '#4f9fbd' : d.oscuro;
-  ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(0,0,0,.15)'; elip(0, s * 0.36, r * 1.05, s * 0.06);
-  /* patitas */
-  ctx.fillStyle = oscuro; rr(-r * 0.6 + paso * 3, r * 0.6, r * 0.4, s * 0.16, 4); rr(r * 0.15 - paso * 3, r * 0.6, r * 0.4, s * 0.16, 4);
-  /* cuerpo de gelatina que se estira al caminar */
-  ctx.fillStyle = color; elip(0, -Math.abs(paso) * 2, r * (1 + paso * 0.04), r * (1.05 - paso * 0.04));
-  ctx.fillStyle = 'rgba(255,255,255,.25)'; elip(-r * 0.35, -r * 0.45, r * 0.25, r * 0.15, -0.5);
-  /* cuernos de etiqueta de precio con «%» */
-  ctx.fillStyle = '#ffe07a';
-  [[-0.5, -1], [0.45, -1]].forEach(([cx, cy]) => { ctx.save(); ctx.translate(r * cx, r * cy); ctx.rotate(cx * 0.6); rr(-r * 0.18, -r * 0.32, r * 0.36, r * 0.42, 3); ctx.fillStyle = '#a0721a'; circ(0, -r * 0.2, r * 0.05); ctx.restore(); ctx.fillStyle = '#ffe07a'; });
-  ctx.fillStyle = '#8a5a12'; ctx.font = 'bold ' + Math.round(r * 0.32) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('%', -r * 0.5, -r * 1.02);
-  /* un ojo grande (Inflatón y Burbujón) o dos ojos de prisa (Especulín) */
-  if (a.tipo === 'veloz') ojos(-r * 0.25, -r * 0.15, r * 0.22, -1, true);
-  else { ctx.fillStyle = '#fff'; circ(-r * 0.2, -r * 0.18, r * 0.36); ctx.fillStyle = '#1b2540'; circ(-r * 0.32, -r * 0.15, r * 0.17); ctx.fillStyle = '#fff'; circ(-r * 0.37, -r * 0.22, r * 0.06);
-    ctx.strokeStyle = oscuro; ctx.lineWidth = Math.max(2, r * 0.1); ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.6); ctx.lineTo(r * 0.15, -r * 0.48); ctx.stroke(); }
-  /* boca con dientes de sierra que «muerde» al chocar */
-  const abre = a.mordiendo ? (0.5 + 0.5 * Math.sin(t / 70)) : 0.3;
-  ctx.fillStyle = '#3a1530'; elip(-r * 0.25, r * 0.38, r * 0.34, r * (0.08 + 0.14 * abre));
-  ctx.fillStyle = '#fff'; for (let k = 0; k < 3; k++) { ctx.beginPath(); const bx = -r * 0.48 + k * r * 0.2; ctx.moveTo(bx, r * 0.3); ctx.lineTo(bx + r * 0.08, r * 0.42); ctx.lineTo(bx + r * 0.16, r * 0.3); ctx.fill(); }
-  /* Burbujón: burbuja-escudo mientras le queda más de 40 % de vida */
-  if (a.tipo === 'blindada' && a.vida > ALZAS.blindada.vida * escalaVida * 0.4) {
-    ctx.strokeStyle = 'rgba(160,220,255,.9)'; ctx.lineWidth = 3; ctx.fillStyle = 'rgba(190,235,255,.22)';
-    ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 1.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(-r * 0.7, -r * 0.8, r * 0.12);
-  }
-  if (a.tipo === 'veloz') { ctx.strokeStyle = 'rgba(240,138,44,.6)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(r + 4 + k * 2, -r * 0.4 + k * r * 0.4); ctx.lineTo(r + s * 0.18 + k * 2, -r * 0.4 + k * r * 0.4); ctx.stroke(); } }
-  ctx.restore();
-}
-function dibujarTiro(b) {
-  const x = x0 + b.x * celda, y = y0 + b.f * celda + celda * 0.5;
-  if (b.ancla) { ctx.fillStyle = '#bfe6f5'; circ(x, y, celda * 0.08); ctx.fillStyle = '#fff'; circ(x - 2, y - 2, celda * 0.03); }
-  else { ctx.fillStyle = '#f5cf3a'; circ(x, y, celda * 0.07); ctx.fillStyle = '#b07a12'; ctx.font = 'bold ' + Math.round(celda * 0.09) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('B', x, y + 0.5); }
-}
-/* Aviso de entrada: «!» rojo en el borde derecho de las calles por donde llegan las próximas 2 alzas */
-function avisosEntrada(t) {
-  const filas = [...new Set(porSalir.slice(0, 2).map(s => s.f))], pulso = 0.6 + 0.4 * Math.sin(t / 180);
-  filas.forEach(f => {
-    const x = x0 + COLS * celda - celda * 0.22, y = y0 + f * celda + celda / 2;
-    ctx.globalAlpha = pulso; ctx.fillStyle = '#e4513f'; circ(x, y, celda * 0.16);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(celda * 0.22) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + 1);
-    ctx.globalAlpha = 1;
-  });
-}
-function dibujarMonedas(t) {
-  vuelos.forEach(m => {
-    const k = Math.min(1, m.t / 0.7), x = m.x + (m.tx - m.x) * k * k, y = m.y + (m.ty - m.y) * k - Math.sin(k * Math.PI) * 40;
-    ctx.fillStyle = '#f2b632'; circ(x, y, 9); ctx.fillStyle = '#b07a12'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', x, y + 0.5);
-  });
-}
-
-/* ══════════ Portada ilustrada: verduras contra monstruos de la inflación (todo dibujo propio) ══════════ */
-const st0 = { puestos: [true, true, true, true, true] };
+/* ══════════ Escena 3D ══════════ */
+const canvas = $('mmEscena');
+const E3 = crearEscena(canvas, { FILAS, COLS });
+if (!E3) document.body.insertAdjacentHTML('afterbegin', '<p class="mm-sin3d">Este equipo no puede mostrar gráficos 3D (WebGL). Prueba con otro navegador o computador.</p>');
+let barridas = [];
+const st0 = { puestos: [true, true, true, true, true], escobas: [true, true, true, true, true] };
 let st = st0, portada = true, escalaVida = 1;
-/* Dibuja un personaje del juego en grande en (cx, cy) usando las mismas funciones del juego */
-function enGrande(dibujo, obj, cx, cy, tam, t) {
-  const g = [x0, y0, celda]; celda = tam;
-  if (dibujo === dibujarAlza) { x0 = cx; y0 = cy - tam / 2; } else { x0 = cx - tam / 2; y0 = cy - tam / 2; }
-  dibujo(obj, t); [x0, y0, celda] = g;
-}
-const rayos = [0.32, 0.5, 0.68].map((x, k) => ({ x, fase: k * 1.7 }));
+
+/* ══════════ Portada 3D: verduras contra monstruos en el huerto ══════════ */
+const demoInst = [{ tipo: 'ancla', f: 4, c: 1, vida: 5 }, { tipo: 'torre', f: 4, c: 2, vida: 5 }, { tipo: 'taller', f: 3, c: 1, vida: 5 }, { tipo: 'muro', f: 3, c: 3, vida: 18 }, { tipo: 'torre', f: 3, c: 2, vida: 5 }];
+const demoAlzas = [{ id: 1, tipo: 'veloz', f: 4, x: 5.4 }, { id: 2, tipo: 'blindada', f: 4, x: 6.6 }, { id: 3, tipo: 'alza', f: 3, x: 5.6 }, { id: 4, tipo: 'alza', f: 2, x: 7.0 }].map(a => ({ ...a, vida: 99, lentoT: 0, golpeT: 0 }));
+let demoTiros = [];
 function cuadroPortada(t) {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  /* Cielo de tormenta de precios: morado arriba, atardecer abajo */
-  const cielo = ctx.createLinearGradient(0, 0, 0, H);
-  cielo.addColorStop(0, '#3b2a6e'); cielo.addColorStop(0.45, '#8f5fb8'); cielo.addColorStop(0.7, '#ffb37a'); cielo.addColorStop(1, '#ffd9a8');
-  ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, H);
-  /* Luna y destellos (rayos de «subida de precios») */
-  ctx.fillStyle = 'rgba(255,245,210,.9)'; circ(W * 0.84, H * 0.12, Math.min(W, H) * 0.05);
-  ctx.fillStyle = 'rgba(59,42,110,.35)'; circ(W * 0.86, H * 0.11, Math.min(W, H) * 0.045);
-  rayos.forEach(r => {
-    const a = Math.max(0, Math.sin(t / 700 + r.fase * 3)) ** 8; if (a < 0.05) return;
-    ctx.strokeStyle = 'rgba(190,240,255,' + a + ')'; ctx.lineWidth = 4; ctx.beginPath();
-    let x = W * r.x, y = 0; ctx.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.sin(r.fase * 9 + k * 2.3) * 22); y += H * 0.06; ctx.lineTo(x, y); } ctx.stroke();
-  });
-  /* Flechas de precio que suben al fondo */
-  for (let k = 0; k < 7; k++) { const x = (k / 7) * W + 30, y = H * 0.55 - ((t / 22 + k * 80) % (H * 0.5));
-    ctx.globalAlpha = 0.18; ctx.fillStyle = '#ff6b5a'; ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x - 10, y); ctx.lineTo(x - 4, y); ctx.lineTo(x - 4, y + 16); ctx.lineTo(x + 4, y + 16); ctx.lineTo(x + 4, y); ctx.lineTo(x + 10, y); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  /* Barrio en silueta con ventanas encendidas y faroles */
-  const suelo = H * 0.72;
-  for (let k = 0; k * 80 < W + 80; k++) {
-    const hx = k * 80 - 10, hh = H * 0.08 + ((k * 37) % 40);
-    ctx.fillStyle = '#4a3768'; ctx.fillRect(hx, suelo - hh, 64, hh);
-    ctx.beginPath(); ctx.moveTo(hx - 6, suelo - hh); ctx.lineTo(hx + 32, suelo - hh - 24); ctx.lineTo(hx + 70, suelo - hh); ctx.fill();
-    ctx.fillStyle = (k + Math.floor(t / 1500)) % 3 ? '#ffd86b' : '#6b5a8a'; ctx.fillRect(hx + 10, suelo - hh + 12, 11, 11); ctx.fillStyle = '#ffd86b'; ctx.fillRect(hx + 40, suelo - hh + 12, 11, 11);
-  }
-  ctx.fillStyle = '#7d6a5a'; ctx.fillRect(0, suelo - 6, W, 8);
-  /* Huerto en primer plano */
-  const tierra = ctx.createLinearGradient(0, suelo, 0, H); tierra.addColorStop(0, '#9a6a40'); tierra.addColorStop(1, '#6e4626');
-  ctx.fillStyle = tierra; ctx.fillRect(0, suelo, W, H - suelo);
-  ctx.fillStyle = 'rgba(40,20,5,.22)'; for (let k = 1; k < 5; k++) ctx.fillRect(0, suelo + k * (H - suelo) / 5, W, 3);
-  /* Personajes en grande: verduras a la izquierda, monstruos a la derecha */
-  const S = Math.max(70, Math.min(W * 0.17, H * 0.16)), baseY = H - S * 0.62;
-  const verduras = [['ancla', 0.07, 0.9], ['torre', 0.17, 1.25], ['taller', 0.29, 1], ['muro', 0.08, 0.85, -0.85]];
-  verduras.forEach(([tipo, fx, esc, dy]) => enGrande(dibujarInst, { tipo, f: 0, c: 0, vida: INST[tipo].vida }, W * fx + S * 0.2, baseY + (dy || 0) * S - (esc - 1) * S * 0.4, S * esc, t));
-  const monstruos = [['veloz', 0.71, 0.9], ['blindada', 0.84, 1.3], ['alza', 0.95, 1, -0.9]];
-  monstruos.forEach(([tipo, fx, esc, dy], k) => enGrande(dibujarAlza, { id: k + 1, tipo, f: 0, x: 0, vida: 999, lentoT: 0, golpeT: 0, mordiendo: Math.sin(t / 900 + k) > 0.6 }, W * fx - Math.sin(t / 500 + k) * 6, baseY + (dy || 0) * S - (esc - 1) * S * 0.4, S * esc, t));
-  /* Granos-bono volando de la mazorca hacia los monstruos */
-  for (let k = 0; k < 3; k++) { const p = ((t / 1400) + k / 3) % 1, x = W * (0.24 + p * 0.5), y = baseY - S * 0.35 - Math.sin(p * Math.PI) * S * 0.6;
-    ctx.fillStyle = '#f5cf3a'; circ(x, y, S * 0.07); ctx.fillStyle = '#b07a12'; ctx.font = 'bold ' + Math.round(S * 0.09) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('B', x, y + 1); }
-  /* Insignia «VS» */
-  const vx = W * 0.5, vy = baseY - S * 0.1, vr = S * 0.38 * (1 + Math.sin(t / 300) * 0.04);
-  ctx.fillStyle = '#e4513f'; circ(vx, vy, vr); ctx.fillStyle = '#ffe07a'; circ(vx, vy, vr * 0.82);
-  ctx.fillStyle = '#4e2780'; ctx.font = '900 ' + Math.round(vr * 0.85) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('VS', vx, vy + 2);
-  if (portada) requestAnimationFrame(cuadroPortada);
+  if (!portada || !E3) return;
+  demoAlzas.forEach((a, k) => { a.x = (a.base ?? (a.base = a.x)) + Math.sin(t / 1400 + k) * 0.25; a.mordiendo = Math.sin(t / 900 + k) > 0.7; });
+  if (!demoTiros.length || demoTiros[demoTiros.length - 1].x > 3.8) demoTiros.push({ f: 4, x: 2.8 });
+  demoTiros.forEach(b => { b.x += 0.045; }); demoTiros = demoTiros.filter(b => b.x < 5.2);
+  E3.render({ portada: true, puestos: st0.puestos, escobas: st0.escobas, inst: demoInst, alzas: demoAlzas, tiros: demoTiros }, t);
+  requestAnimationFrame(cuadroPortada);
 }
 requestAnimationFrame(cuadroPortada);
 $('mmComo').addEventListener('click', () => { $('mmComoCapa').hidden = false; });
@@ -276,7 +67,7 @@ const sesion = await iniciarEvaluacion({
 });
 portada = false;
 $('portada').hidden = true; $('mmComoCapa').hidden = true;
-document.body.classList.remove('en-portada'); $('juego').hidden = false; medir();
+document.body.classList.remove('en-portada'); $('juego').hidden = false;
 
 const dif = DIF[sesion.ajustes.dificultad] || DIF.suave;
 const N = sesion.preguntas.length;
@@ -286,7 +77,7 @@ let terminado = false;
 const guardar = () => { if (!terminado) sesion.guardarEstado(st); };
 
 /* ══════════ Oleadas ══════════ */
-let alzas = [], tiros = [], porSalir = [], vuelos = [], chispas = [], textos = [], proxId = 1, salidaT = 0, totalOleada = 0, velocidad = 1, sacudir = 0;
+let alzas = [], tiros = [], porSalir = [], proxId = 1, salidaT = 0, totalOleada = 0, velocidad = 1, sacudir = 0;
 const recargas = { taller: 0, torre: 0, muro: 0, ancla: 0 };
 function armarOleada(n, extra) {
   /* n = 1..N. Más alzas y tipos más duros a medida que avanza la partida */
@@ -329,7 +120,7 @@ function paso(dt) {
     const d = INST[i.tipo]; if (!d.cada) return;
     i.carga = (i.carga || 0) + dt;
     if (i.tipo === 'taller') {
-      if (i.carga >= d.cada) { i.carga = 0; ganar(25, x0 + (i.c + 0.5) * celda, y0 + (i.f + 0.3) * celda); }
+      if (i.carga >= d.cada) { i.carga = 0; ganar(25, i.c + 0.5, i.f); }
     } else if (i.carga >= d.cada && alzas.some(a => a.f === i.f && a.x > i.c + 0.3 && a.x < COLS + 0.3)) {
       i.carga = 0; tiros.push({ f: i.f, x: i.c + 0.75, ancla: i.tipo === 'ancla' }); sonar.disparo();
     }
@@ -341,7 +132,7 @@ function paso(dt) {
     if (a) {
       a.vida -= b.ancla ? 1.5 : 1; a.golpeT = 0.08; if (b.ancla) a.lentoT = 3; b.fin = true; sonar.golpe();
       if (!a.mordiendo) a.x = Math.min(COLS + 0.4, a.x + (a.tipo === 'blindada' ? 0.02 : 0.06));   /* retroceso */
-      chispear(x0 + a.x * celda - celda * 0.2, y0 + (a.f + 0.5) * celda, b.ancla ? '#bfe6f5' : '#f5cf3a', 5);
+      chispear(a.x - 0.2, a.f, b.ancla ? '#bfe6f5' : '#f5cf3a', 5);
     }
     if (b.x > COLS + 0.6) b.fin = true;
   });
@@ -355,7 +146,7 @@ function paso(dt) {
     const tapon = alzas.some(o => o !== a && o.f === a.f && o.x < a.x && a.x - o.x < 0.42 && o.vida > 0);
     if (a.mordiendo) {   /* choca con una verdura: la muerde */
       delante.vida -= dt * (a.tipo === 'blindada' ? 1.4 : 1); delante.golpeT = 0.1;
-      if (Math.random() < dt * 4) chispear(x0 + (c + 0.8) * celda, y0 + (a.f + 0.45) * celda, '#7fbf4a', 2);
+      if (Math.random() < dt * 4) chispear(c + 0.85, a.f, '#7fbf4a', 2);
       if (delante.vida <= 0) { st.inst = st.inst.filter(i => i !== delante); avisar('Un monstruo se comió tu ' + INST[delante.tipo].nombre + ' en la calle ' + (a.f + 1) + '.'); }
     } else if (!tapon) a.x -= ALZAS[a.tipo].vel * (a.lentoT > 0 ? 0.5 : 1) * dt;
     if (a.x < -0.15 && st.escobas[a.f] === true) {   /* la escoba de emergencia barre toda la calle */
@@ -370,50 +161,32 @@ function paso(dt) {
   barridas.forEach(b => { b.x += 6 * dt; alzas.forEach(a => { if (a.f === b.f && Math.abs(a.x - b.x) < 0.5 && a.vida > 0) { a.vida = 0; a.barrida = true; } }); });
   barridas = barridas.filter(b => b.x < COLS + 0.5);
   alzas.forEach(a => { if (a.vida <= 0 && !a.llego && !a.contada) {
-    a.contada = true; const px = x0 + a.x * celda, py = y0 + (a.f + 0.5) * celda;
-    if (a.barrida) { chispear(px, py, '#e9c46a', 8); return; }   /* lo barrido por la escoba no cuenta en el ranking */
+    a.contada = true;
+    if (a.barrida) { chispear(a.x, a.f, '#e9c46a', 8); return; }   /* lo barrido por la escoba no cuenta en el ranking */
     st.detenidas++; sonar.detenida();
-    chispear(px, py, ALZAS[a.tipo].color, 12, 1.6); textos.push({ x: px, y: py - celda * 0.3, t: 0, txt: '¡Precio estable!' });
-    if (Math.random() < 0.35) ganar(10, px, py);
+    chispear(a.x, a.f, ALZAS[a.tipo].color, 14, 1.4); if (E3) E3.texto(a.x, a.f, '¡Precio estable!');
+    if (Math.random() < 0.35) ganar(10, a.x, a.f);
   } });
   alzas = alzas.filter(a => a.vida > 0);
   moverEfectos(dt);
   if (!porSalir.length && !alzas.length && !barridas.length) finOleada();
 }
-function chispear(x, y, color, n, fuerza = 1) {
-  for (let k = 0; k < n; k++) { const ang = Math.random() * Math.PI * 2, v = (40 + Math.random() * 90) * fuerza; chispas.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 40, t: 0, vida: 0.45 + Math.random() * 0.3, color, r: 2 + Math.random() * 3 }); }
-  if (chispas.length > 260) chispas.splice(0, chispas.length - 260);
-}
-function moverEfectos(dt) {
-  vuelos.forEach(m => { m.t += dt; }); vuelos = vuelos.filter(m => m.t < 0.7);
-  chispas.forEach(c => { c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 260 * dt; }); chispas = chispas.filter(c => c.t < c.vida);
-  textos.forEach(o => { o.t += dt; o.y -= 30 * dt; }); textos = textos.filter(o => o.t < 1.1);
-  sacudir = Math.max(0, sacudir - dt);
-}
-function dibujarEfectos() {
-  chispas.forEach(c => { ctx.globalAlpha = 1 - c.t / c.vida; ctx.fillStyle = c.color; circ(c.x, c.y, c.r); }); ctx.globalAlpha = 1;
-  textos.forEach(o => { ctx.globalAlpha = 1 - o.t / 1.1; ctx.font = '800 ' + Math.round(celda * 0.2) + 'px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#1b2540'; ctx.strokeText(o.txt, o.x, o.y); ctx.fillStyle = '#ffe07a'; ctx.fillText(o.txt, o.x, o.y); }); ctx.globalAlpha = 1;
-}
+function chispear(x, f, color, n, fuerza = 1) { if (E3) E3.chispear(x, f, color, n, fuerza); }
+function moverEfectos(dt) { sacudir = Math.max(0, sacudir - dt); }
 function cartel(titulo, sub) {
   const c = $('mmCartel'); c.querySelector('b').textContent = titulo; c.querySelector('small').textContent = sub || '';
   c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
 }
-/* Barra de avance de la oleada: cuántos monstruos faltan por salir (con banderines) */
+/* Barra de avance de la oleada (en el HUD): cuántos monstruos faltan por salir */
 function barraOleada() {
-  if (st.fase !== 'oleada' || !totalOleada) return;
-  const w = Math.min(220, celda * 3.2), h = 12, x = x0 + COLS * celda - w, y = y0 - 22;
-  const hecho = 1 - (porSalir.length + alzas.length * 0.5) / totalOleada;
-  ctx.fillStyle = 'rgba(27,37,64,.75)'; rr(x - 4, y - 4, w + 8, h + 8, 8);
-  ctx.fillStyle = '#5b4a7a'; rr(x, y, w, h, 6);
-  ctx.fillStyle = '#8be05a'; rr(x, y, Math.max(h, w * Math.max(0, Math.min(1, hecho))), h, 6);
-  ctx.fillStyle = '#e4513f'; ctx.beginPath(); ctx.moveTo(x + w - 2, y - 10); ctx.lineTo(x + w - 2, y + h); ctx.stroke();
-  ctx.fillRect(x + w - 2, y - 12, 2, h + 12); ctx.beginPath(); ctx.moveTo(x + w, y - 12); ctx.lineTo(x + w + 12, y - 7); ctx.lineTo(x + w, y - 2); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(st.oleada === N ? 'ÚLTIMA OLEADA' : 'OLEADA ' + st.oleada, x - 10, y + h / 2);
+  const b = $('mmBarraOl'); if (st.fase !== 'oleada' || !totalOleada) { b.hidden = true; return; }
+  b.hidden = false; const hecho = 1 - (porSalir.length + alzas.length * 0.5) / totalOleada;
+  b.querySelector('i').style.width = Math.round(100 * Math.max(0.04, Math.min(1, hecho))) + '%';
+  b.querySelector('span').textContent = st.oleada === N ? 'ÚLTIMA OLEADA' : 'OLEADA ' + st.oleada;
 }
-function ganar(n, x, y) {
+function ganar(n, x, f) {
   st.monedas += n; sonar.moneda();
-  const r = $('mmMonedas').getBoundingClientRect();
-  vuelos.push({ x, y, tx: r.left + 8, ty: r.top + 8, t: 0 });
+  if (E3) E3.texto(x, f, '+' + n + ' 🪙', 'moneda');
   hud();
 }
 function finOleada() {
@@ -466,9 +239,8 @@ function barra() {
 }
 canvas.addEventListener('pointerdown', e => {
   if (portada || pausado || !capa.hidden || !(st.fase === 'oleada' || st.fase === 'entre')) return;
-  const c = Math.floor((e.clientX - x0) / celda), f = Math.floor((e.clientY - y0) / celda);
-  if (c < 0 || c >= COLS || f < 0 || f >= FILAS) return;
-  const hay = instEn(f, c);
+  const cel = E3 && E3.celdaEn(e.clientX, e.clientY); if (!cel) return;
+  const { f, c } = cel, hay = instEn(f, c);
   if (sel === 'vender') {
     if (!hay) return;
     st.inst = st.inst.filter(i => i !== hay); st.monedas += Math.floor(INST[hay.tipo].costo / 2); sonar.poner(); guardar(); hud(); return;
@@ -478,24 +250,21 @@ canvas.addEventListener('pointerdown', e => {
   if (st.monedas < d.costo) { avisar('Te faltan ' + (d.costo - st.monedas) + ' monedas para ' + d.nombre + '. La Calabaza Ahorro junta más.'); sonar.nada(); return; }
   if (recargas[sel] > 0) { avisar(d.nombre + ' está creciendo: espera ' + Math.ceil(recargas[sel]) + ' s.'); sonar.nada(); return; }
   st.monedas -= d.costo; recargas[sel] = d.recarga; st.inst.push({ tipo: sel, f, c, vida: d.vida, carga: 0, nace: performance.now() });
-  chispear(x0 + (c + 0.5) * celda, y0 + (f + 0.85) * celda, '#8a5a32', 8, 0.6); sonar.poner(); guardar(); hud();
+  chispear(c + 0.5, f, '#8a5a32', 10, 0.7); sonar.poner(); guardar(); hud();
 });
 
 /* Vista previa al pasar el ratón: casilla verde si se puede plantar, roja si no */
 let previa = null;
 canvas.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') { previa = null; return; }
-  const c = Math.floor((e.clientX - x0) / celda), f = Math.floor((e.clientY - y0) / celda);
-  previa = (c >= 0 && c < COLS && f >= 0 && f < FILAS) ? { f, c } : null;
+  previa = E3 ? E3.celdaEn(e.clientX, e.clientY) : null;
 });
 canvas.addEventListener('pointerleave', () => { previa = null; });
-function dibujarPrevia(t) {
-  if (!previa || !(st.fase === 'oleada' || st.fase === 'entre') || !capa.hidden) return;
-  const { f, c } = previa, hay = instEn(f, c), x = x0 + c * celda, y = y0 + f * celda;
-  if (sel === 'vender') { if (hay) { ctx.strokeStyle = '#e4513f'; ctx.lineWidth = 3; ctx.strokeRect(x + 2, y + 2, celda - 4, celda - 4); } return; }
-  const ok = !hay && st.monedas >= INST[sel].costo && !(recargas[sel] > 0);
-  ctx.fillStyle = ok ? 'rgba(139,224,90,.28)' : 'rgba(228,81,63,.25)'; ctx.fillRect(x, y, celda, celda);
-  if (!hay) { ctx.globalAlpha = 0.45; dibujarInst({ tipo: sel, f, c, vida: INST[sel].vida }, t); ctx.globalAlpha = 1; }
+function estadoPrevia() {
+  if (!previa || !(st.fase === 'oleada' || st.fase === 'entre') || !capa.hidden) return null;
+  const { f, c } = previa, hay = instEn(f, c);
+  if (sel === 'vender') return hay ? { f, c, ok: false, ocupada: true } : null;
+  return { f, c, tipo: sel, ocupada: !!hay, ok: !hay && st.monedas >= INST[sel].costo && !(recargas[sel] > 0) };
 }
 /* Atajos de teclado: 1–4 verduras, 5 cosechar, Espacio pausa, V velocidad */
 addEventListener('keydown', e => {
@@ -532,7 +301,7 @@ async function finalizar() {
   st.fase = 'fin'; guardar(); terminado = true;
   const puestos = st.puestos.filter(Boolean).length;
   const res = await sesion.terminar({ metricas: { puestos, detenidas: st.detenidas, timeMs: Math.round(st.tiempoMs) } });
-  $('juego').hidden = true; corriendo = false; document.body.classList.add('en-final');
+  $('juego').hidden = true; corriendo = false; document.body.classList.add('en-final'); document.querySelector('.mm-textos')?.remove();
   sesion.mostrarResumen($('final'), res);
   const big = $('final').querySelector('.ev-big');
   if (big) big.insertAdjacentElement('afterend', el('p', 'mm-res', 'Puestos a salvo: ' + puestos + ' de 5 · Monstruos detenidos: ' + st.detenidas + ' · Verduras en pie: ' + st.inst.length));
@@ -554,15 +323,10 @@ function cuadro(now) {
     }
     if (now - refrescoBarra > 250) { refrescoBarra = now; document.querySelectorAll('.mm-carta[data-tipo]').forEach(b => { const k = b.dataset.tipo; b.style.setProperty('--rec', recargas[k] > 0 ? recargas[k] / INST[k].recarga : 0); b.classList.toggle('recarga', recargas[k] > 0); b.classList.toggle('caro', st.monedas < INST[k].costo); }); }
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (sacudir > 0) ctx.translate((Math.random() - 0.5) * 10 * sacudir, (Math.random() - 0.5) * 10 * sacudir);
-  plaza(now);
-  st.inst.slice().sort((a, b) => a.f - b.f).forEach(i => dibujarInst(i, now));
-  tiros.forEach(dibujarTiro);
-  alzas.slice().sort((a, b) => a.f - b.f).forEach(a => dibujarAlza(a, now));
-  if (st.fase === 'oleada') avisosEntrada(now);
-  dibujarPrevia(now); dibujarEfectos(); barraOleada();
-  dibujarMonedas(now);
+  barraOleada();
+  if (E3) E3.render({ puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
+    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia(),
+    vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ultimo = performance.now(); });
@@ -578,4 +342,4 @@ if (st.fase === 'oleada' || st.fase === 'listo') {
   setTimeout(empezarOleada, 1200);
 } else siguiente();
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__mm = { recargas, get velocidad() { return velocidad; }, get st() { return st; }, get geo() { return { x0, y0, celda }; }, get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
+window.__mm = { recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */

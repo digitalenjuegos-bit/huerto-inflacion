@@ -73,3 +73,16 @@ body.en-final #mmEscena { display: none; }
 .mm-cartel.show { animation: mmCartel 2.4s ease-out forwards; }
 @keyframes mmCartel { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.5); } 12% { opacity: 1; transform: translate(-50%,-50%) scale(1.08); } 22% { transform: translate(-50%,-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-60%) scale(1); } }
 @media (max-width: 600px) { .mm-tecla { display: none; } }
+
+/* ── 3D: textos flotantes, barra de oleada y aviso sin WebGL ── */
+.mm-textos { position: fixed; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+.mm-flota { position: absolute; left: 0; top: 0; font: 900 16px var(--ev-fuente); color: #ffe07a; white-space: nowrap;
+  text-shadow: 0 2px 0 #1b2540, 2px 0 0 #1b2540, -2px 0 0 #1b2540, 0 -2px 0 #1b2540; }
+.mm-flota.moneda { color: #fff3b0; font-size: 14px; }
+.mm-barra-ol { position: absolute; bottom: 112px; right: 14px; display: flex; align-items: center; gap: 8px; background: rgba(27,37,64,.8);
+  padding: 6px 10px; border-radius: 12px; color: #fff; font: 800 11px var(--ev-fuente); pointer-events: none; }
+.mm-barra-ol b { display: block; width: 140px; height: 10px; border-radius: 6px; background: #5b4a7a; overflow: hidden; }
+.mm-barra-ol i { display: block; height: 100%; width: 4%; background: linear-gradient(90deg, #8be05a, #c7f07a); border-radius: 6px; transition: width .3s; }
+.mm-barra-ol em { font-style: normal; font-size: 14px; }
+.mm-sin3d { position: fixed; top: 0; left: 0; right: 0; z-index: 30; margin: 0; padding: 10px; background: #b3261e; color: #fff; text-align: center; font-weight: 700; }
+@media (max-width: 600px) { .mm-barra-ol { bottom: 98px; right: 8px; } .mm-barra-ol b { width: 90px; } .mm-girar { bottom: 136px; } }
