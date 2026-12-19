@@ -303,9 +303,8 @@ async function finalizar() {
   const res = await sesion.terminar({ metricas: { puestos, detenidas: st.detenidas, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; corriendo = false; document.body.classList.add('en-final'); document.querySelector('.mm-textos')?.remove();
   const sg = Math.round(st.tiempoMs / 1000);
-  sesion.mostrarResumen($('final'), res, { extras: [['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
-  const big = $('final').querySelector('.ev-big');
-  if (big) big.insertAdjacentElement('afterend', el('p', 'mm-res', 'Puestos a salvo: ' + puestos + ' de 5 · Monstruos detenidos: ' + st.detenidas + ' · Verduras en pie: ' + st.inst.length));
+  sesion.mostrarResumen($('final'), res, { titulo: puestos === 5 ? '¡HUERTO DEFENDIDO!' : 'DEFENSA TERMINADA', subtitulo: puestos === 5 ? 'Ningún monstruo de la inflación llegó al mercado.' : 'Salvaste ' + puestos + ' de los 5 puestos del mercado.',
+    datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
 }
 
 /* ══════════ Bucle ══════════ */

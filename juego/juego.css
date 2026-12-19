@@ -86,3 +86,7 @@ body.en-final #mmEscena { display: none; }
 .mm-barra-ol em { font-style: normal; font-size: 14px; }
 .mm-sin3d { position: fixed; top: 0; left: 0; right: 0; z-index: 30; margin: 0; padding: 10px; background: #b3261e; color: #fff; text-align: center; font-weight: 700; }
 @media (max-width: 600px) { .mm-barra-ol { bottom: 98px; right: 8px; } .mm-barra-ol b { width: 90px; } .mm-girar { bottom: 136px; } }
+
+/* Pantalla final: colores del Huerto (tormenta morada, verduras) */
+#final.evf { --evf-fondo: radial-gradient(ellipse at 50% 0%, #c99cf0, transparent 60%), linear-gradient(180deg, #7a43b8 0%, #4a2380 60%, #2a1247 100%);
+  --evf-nota1: #8be36a; --evf-nota2: #3fae45; --evf-nota3: #1d6625; --evf-d1: #3fae45; --evf-d2: #7a43b8; --evf-d3: #e8801c; --evf-d4: #d33a3a; }
