@@ -1,6 +1,6 @@
 /* Muralla del Mercado: estilos propios del juego (la base pone los de evaluación). */
 .mm-body { margin: 0; overflow-x: hidden; background: #ffd9a8; }
-#mmEscena { position: fixed; inset: 0; z-index: 0; touch-action: none; display: block; }
+#mmEscena { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; touch-action: none; display: block; }
 body.en-final #mmEscena { display: none; }
 #final { position: relative; z-index: 5; }
 
