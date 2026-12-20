@@ -9,6 +9,7 @@
    la cuadrícula. Un monstruo de la inflación que llega a un puesto lo cierra.
    Ranking: aciertos (ocultos), luego puestos a salvo, luego alzas detenidas.
    ══════════════════════════════════════════════════════════════════════════ */
+import { crearVelocidad } from '../base/velocidad.js';
 import { iniciarEvaluacion } from '../base/estudiante.js';
 import { entrarSala, cuentaAtras, avisoCerrada } from '../base/sala.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
@@ -80,6 +81,7 @@ const respondidas = new Set(sesion.respondidas.map(a => a.pos));
 st = Object.assign({ fase: 'pregunta', qPos: null, monedas: 150, puestos: [true, true, true, true, true], escobas: [true, true, true, true, true], inst: [], detenidas: 0, oleada: 0, extra: 0, tiempoMs: 0 }, sesion.estadoGuardado || {});
 let terminado = false, cerrada = false;   /* cerrada: el docente cerró la sala */
 const guardar = () => { if (!terminado) sesion.guardarEstado(st); };
+const vel = crearVelocidad({ sesion, st, guardar });   /* solo para el ranking, nunca para la nota */
 
 /* ══════════ Oleadas ══════════ */
 let alzas = [], tiros = [], porSalir = [], proxId = 1, salidaT = 0, totalOleada = 0, velocidad = 1, sacudir = 0;
@@ -214,11 +216,11 @@ function siguiente() {
   st.fase = 'pregunta'; st.qPos = p.pos; guardar(); hud();
   const ops = el('div', 'mm-ops');
   const botones = p.options.map((o, i) => { const b = el('button', 'mm-op', 'ABCD'[i] + '.  ' + o); b.type = 'button'; b.addEventListener('click', () => responder(p, i, botones)); ops.append(b); return b; });
-  abrir(el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mm-q', p.q), ops);
+  abrir(vel.reloj(p.pos), el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mm-q', p.q), ops);
 }
 function responder(p, i, botones) {
   if (cerrada || respondidas.has(p.pos)) return;
-  const r = sesion.responder(p.pos, i);
+  const r = vel.contar(() => sesion.responder(p.pos, i));
   respondidas.add(p.pos);
   st.monedas += r.ok ? 150 : 50; st.extra = r.ok ? 0 : 2; st.oleada = respondidas.size;
   (r.ok ? sonar.acierto : sonar.fallo)();
@@ -313,7 +315,7 @@ function iniciarSala() {
     tablero.quitar(); if (terminado) return;
     capa.hidden = true;
     if (respondidas.size >= N) { finalizar(); return; }
-    guardar(); cerrada = true; corriendo = false;
+    vel.interrumpir(); guardar(); cerrada = true; corriendo = false;
     avisoCerrada(textoCerrada(respondidas.size, N));
   });
   sala.mover(() => ({ lugar: st.puestos.filter(Boolean).length, dx: 0, dy: 0, puntos: st.salaPts || 0, prog: (st.salaOl || 0) / N, llegada: 0 }));
@@ -325,12 +327,12 @@ async function finalizar() {
   st.fase = 'fin'; guardar(); terminado = true;
   const salaTermina = sala ? sala.terminar() : null;   /* en paralelo: no demora ni condiciona la nota */
   const puestos = st.puestos.filter(Boolean).length;
-  const res = await sesion.terminar({ metricas: { puestos, detenidas: st.detenidas, timeMs: Math.round(st.tiempoMs) } });
+  const res = await sesion.terminar({ metricas: { ...vel.metrica(), puestos, detenidas: st.detenidas, timeMs: Math.round(st.tiempoMs) } });
   if (tablero) tablero.quitar();
   $('juego').hidden = true; corriendo = false; document.body.classList.add('en-final'); document.querySelector('.mm-textos')?.remove();
   const sg = Math.round(st.tiempoMs / 1000);
   sesion.mostrarResumen($('final'), res, { titulo: puestos === 5 ? '¡HUERTO DEFENDIDO!' : 'DEFENSA TERMINADA', subtitulo: puestos === 5 ? 'Ningún monstruo de la inflación llegó al mercado.' : 'Salvaste ' + puestos + ' de los 5 puestos del mercado.',
-    datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
+    datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo de juego', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
   if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(tablero.fin || s); if (t) $('final').append(t); }).catch(() => {});
 }
 

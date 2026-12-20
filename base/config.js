@@ -19,10 +19,12 @@ export const JUEGO = {
   sala: { unidad: ' pts' },             /* sala en línea: 10 puntos por puesto a salvo al superar cada oleada */
   /* Desempate después de los aciertos ocultos: más puestos a salvo, luego más alzas detenidas */
   metricas: [
+    { clave: 'respuesta', etiqueta: 'Tiempo de respuesta', formato: 'tiempo', orden: 'asc' },   /* solo de los aciertos; nunca toca la nota */
     { clave: 'puestos', etiqueta: 'Puestos a salvo', formato: 'numero', orden: 'desc' },
     { clave: 'detenidas', etiqueta: 'Monstruos detenidos', formato: 'numero', orden: 'desc' }
   ],
   ajustesExtra: [
+    { clave: 'velocidad', etiqueta: 'Velocidad de respuesta en el ranking (no afecta la nota)', opciones: [['60', 'Cuenta, máximo 60 s por pregunta'], ['90', 'Cuenta, máximo 90 s por pregunta'], ['120', 'Cuenta, máximo 2 min por pregunta'], ['180', 'Cuenta, máximo 3 min por pregunta'], ['no', 'No cuenta']], defecto: '90' },
     { clave: 'dificultad', etiqueta: 'Dificultad de las oleadas', opciones: [['suave', 'Suave'], ['normal', 'Normal'], ['dificil', 'Difícil']], defecto: 'suave' }
   ]
 };
