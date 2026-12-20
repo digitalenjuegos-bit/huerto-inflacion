@@ -10,6 +10,8 @@
    Ranking: aciertos (ocultos), luego puestos a salvo, luego alzas detenidas.
    ══════════════════════════════════════════════════════════════════════════ */
 import { iniciarEvaluacion } from '../base/estudiante.js';
+import { entrarSala, cuentaAtras, avisoCerrada } from '../base/sala.js';
+import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
 import { crearEscena } from './escena3d.js';
 
@@ -65,6 +67,9 @@ const sesion = await iniciarEvaluacion({
   alAbrirDocente: () => { pausado = true; },
   alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
 });
+/* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
+const sala = await entrarSala({ sesion });
+if (sala && sala.salida) await cuentaAtras(x => (x === 'ya' ? sonar.oleada : sonar.moneda)());
 portada = false;
 $('portada').hidden = true; $('mmComoCapa').hidden = true;
 document.body.classList.remove('en-portada'); $('juego').hidden = false;
@@ -73,7 +78,7 @@ const dif = DIF[sesion.ajustes.dificultad] || DIF.suave;
 const N = sesion.preguntas.length;
 const respondidas = new Set(sesion.respondidas.map(a => a.pos));
 st = Object.assign({ fase: 'pregunta', qPos: null, monedas: 150, puestos: [true, true, true, true, true], escobas: [true, true, true, true, true], inst: [], detenidas: 0, oleada: 0, extra: 0, tiempoMs: 0 }, sesion.estadoGuardado || {});
-let terminado = false;
+let terminado = false, cerrada = false;   /* cerrada: el docente cerró la sala */
 const guardar = () => { if (!terminado) sesion.guardarEstado(st); };
 
 /* ══════════ Oleadas ══════════ */
@@ -93,6 +98,7 @@ function armarOleada(n, extra) {
   return lista;
 }
 function empezarOleada() {
+  if (cerrada || terminado) return;
   st.fase = 'oleada'; alzas = []; tiros = []; salidaT = 0;
   porSalir = armarOleada(st.oleada, st.extra); totalOleada = porSalir.length;
   if (!st.escobas) st.escobas = [true, true, true, true, true];
@@ -191,6 +197,8 @@ function ganar(n, x, f) {
 }
 function finOleada() {
   st.fase = 'entre'; st.extra = 0; tiros = [];
+  /* Puntos de la sala: no usan los monstruos detenidos, porque fallar trae más monstruos */
+  if (st.salaOl !== st.oleada) { st.salaOl = st.oleada; st.salaPts = (st.salaPts || 0) + 10 * st.puestos.filter(Boolean).length; }
   guardar(); hud();
   if (respondidas.size < N) cartel('¡OLEADA SUPERADA!', 'Prepárate para la siguiente pregunta');
   setTimeout(siguiente, 1400);
@@ -200,6 +208,7 @@ function finOleada() {
 const capa = $('mmCapa'), card = $('mmCard');
 function abrir(...hijos) { card.textContent = ''; card.append(...hijos); capa.hidden = false; }
 function siguiente() {
+  if (cerrada) return;
   const p = sesion.preguntas.find(x => !respondidas.has(x.pos));
   if (!p) return finalizar();
   st.fase = 'pregunta'; st.qPos = p.pos; guardar(); hud();
@@ -208,7 +217,7 @@ function siguiente() {
   abrir(el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mm-q', p.q), ops);
 }
 function responder(p, i, botones) {
-  if (respondidas.has(p.pos)) return;
+  if (cerrada || respondidas.has(p.pos)) return;
   const r = sesion.responder(p.pos, i);
   respondidas.add(p.pos);
   st.monedas += r.ok ? 150 : 50; st.extra = r.ok ? 0 : 2; st.oleada = respondidas.size;
@@ -238,7 +247,7 @@ function barra() {
   bar.append(v);
 }
 canvas.addEventListener('pointerdown', e => {
-  if (portada || pausado || !capa.hidden || !(st.fase === 'oleada' || st.fase === 'entre')) return;
+  if (cerrada || portada || pausado || !capa.hidden || !(st.fase === 'oleada' || st.fase === 'entre')) return;
   const cel = E3 && E3.celdaEn(e.clientX, e.clientY); if (!cel) return;
   const { f, c } = cel, hay = instEn(f, c);
   if (sel === 'vender') {
@@ -268,7 +277,7 @@ function estadoPrevia() {
 }
 /* Atajos de teclado: 1–4 verduras, 5 cosechar, Espacio pausa, V velocidad */
 addEventListener('keydown', e => {
-  if (portada || terminado || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
+  if (cerrada || portada || terminado || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
   if (e.key >= '1' && e.key <= '4') { sel = ORDEN[+e.key - 1]; barra(); }
   else if (e.key === '5') { sel = 'vender'; barra(); }
   else if (e.code === 'Space') { e.preventDefault(); $('mmPausa').click(); }
@@ -283,7 +292,7 @@ function hud() {
   $('mmDet').textContent = st.detenidas;
   barra();
 }
-function avisar(t) { const a = $('mmAviso'); a.textContent = t; a.classList.add('show'); clearTimeout(avisar.h); avisar.h = setTimeout(() => a.classList.remove('show'), 2200); }
+function avisar(t, ms = 2200) { const a = $('mmAviso'); a.textContent = t; a.classList.add('show'); clearTimeout(avisar.h); avisar.h = setTimeout(() => a.classList.remove('show'), ms); }
 $('mmMudo').textContent = estaMudo() ? '🔇' : '🔊';
 $('mmMudo').addEventListener('click', () => { $('mmMudo').textContent = alternarMudo() ? '🔇' : '🔊'; });
 $('mmRapido').addEventListener('click', () => {
@@ -295,16 +304,34 @@ $('mmPausa').addEventListener('click', () => {
   if (pausado) avisar('Juego en pausa.'); else ultimo = performance.now();
 });
 
+/* ══════════ Sala en línea ══════════ */
+const tablero = sala ? tableroSala(sala, { alTerminar: s => { if (!terminado) avisar(textoFin(s), 7000); } }) : null;
+function iniciarSala() {
+  if (!sala) return;
+  /* El docente cerró la sala: con todo respondido se registra la nota; si faltan preguntas, queda guardado sin nota */
+  sala.alCerrarse(() => {
+    tablero.quitar(); if (terminado) return;
+    capa.hidden = true;
+    if (respondidas.size >= N) { finalizar(); return; }
+    guardar(); cerrada = true; corriendo = false;
+    avisoCerrada(textoCerrada(respondidas.size, N));
+  });
+  sala.mover(() => ({ lugar: st.puestos.filter(Boolean).length, dx: 0, dy: 0, puntos: st.salaPts || 0, prog: (st.salaOl || 0) / N, llegada: 0 }));
+}
+
 /* ══════════ Final ══════════ */
 async function finalizar() {
   if (terminado) return;
   st.fase = 'fin'; guardar(); terminado = true;
+  const salaTermina = sala ? sala.terminar() : null;   /* en paralelo: no demora ni condiciona la nota */
   const puestos = st.puestos.filter(Boolean).length;
   const res = await sesion.terminar({ metricas: { puestos, detenidas: st.detenidas, timeMs: Math.round(st.tiempoMs) } });
+  if (tablero) tablero.quitar();
   $('juego').hidden = true; corriendo = false; document.body.classList.add('en-final'); document.querySelector('.mm-textos')?.remove();
   const sg = Math.round(st.tiempoMs / 1000);
   sesion.mostrarResumen($('final'), res, { titulo: puestos === 5 ? '¡HUERTO DEFENDIDO!' : 'DEFENSA TERMINADA', subtitulo: puestos === 5 ? 'Ningún monstruo de la inflación llegó al mercado.' : 'Salvaste ' + puestos + ' de los 5 puestos del mercado.',
     datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
+  if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(tablero.fin || s); if (t) $('final').append(t); }).catch(() => {});
 }
 
 /* ══════════ Bucle ══════════ */
@@ -332,7 +359,7 @@ function cuadro(now) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ultimo = performance.now(); });
 
 /* ══════════ Arranque y reanudar ══════════ */
-hud();
+hud(); iniciarSala();
 if (st.fase === 'pregunta' && st.qPos != null && respondidas.has(st.qPos)) st.fase = 'listo';
 if (st.fase === 'oleada' || st.fase === 'listo') {
   /* Al recargar a mitad de una oleada, esa oleada empieza de nuevo. Se pasa a «listo» antes,
@@ -342,4 +369,4 @@ if (st.fase === 'oleada' || st.fase === 'listo') {
   setTimeout(empezarOleada, 1200);
 } else siguiente();
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__mm = { recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
+window.__mm = { sala, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */

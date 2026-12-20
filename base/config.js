@@ -16,6 +16,7 @@ export const JUEGO = {
   maxPreguntas: 20,
   palabraJugador: 'defensor',
   palabraJugadores: 'defensores',
+  sala: { unidad: ' pts' },             /* sala en línea: 10 puntos por puesto a salvo al superar cada oleada */
   /* Desempate después de los aciertos ocultos: más puestos a salvo, luego más alzas detenidas */
   metricas: [
     { clave: 'puestos', etiqueta: 'Puestos a salvo', formato: 'numero', orden: 'desc' },

@@ -90,3 +90,6 @@ body.en-final #mmEscena { display: none; }
 /* Pantalla final: colores del Huerto (tormenta morada, verduras) */
 #final.evf { --evf-fondo: radial-gradient(ellipse at 50% 0%, #c99cf0, transparent 60%), linear-gradient(180deg, #7a43b8 0%, #4a2380 60%, #2a1247 100%);
   --evf-nota1: #8be36a; --evf-nota2: #3fae45; --evf-nota3: #1d6625; --evf-d1: #3fae45; --evf-d2: #7a43b8; --evf-d3: #e8801c; --evf-d4: #d33a3a; }
+
+/* Sala en línea */
+@media (max-width: 900px) { .sala-chip { left: 8px; top: 58px; } }
