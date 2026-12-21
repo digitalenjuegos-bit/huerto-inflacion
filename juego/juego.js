@@ -12,6 +12,7 @@
 import { crearVelocidad } from '../base/velocidad.js';
 import { iniciarEvaluacion } from '../base/estudiante.js';
 import { entrarSala, cuentaAtras, avisoCerrada } from '../base/sala.js';
+import { avisoTiempo } from '../base/candado.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
 import { crearEscena } from './escena3d.js';
@@ -308,16 +309,20 @@ $('mmPausa').addEventListener('click', () => {
 
 /* ══════════ Sala en línea ══════════ */
 const tablero = sala ? tableroSala(sala, { alTerminar: s => { if (!terminado) avisar(textoFin(s), 7000); } }) : null;
+/* El docente cerró la sala o se acabó el tiempo de clase (porHora): con todo respondido se registra la nota; si faltan
+   preguntas, queda guardado sin nota */
+function cerrarPartida(porHora) {
+  if (tablero) tablero.quitar();
+  if (terminado || cerrada) return;
+  capa.hidden = true;
+  if (respondidas.size >= N) { finalizar(); return; }
+  vel.interrumpir(); guardar(); cerrada = true; corriendo = false;
+  if (porHora) avisoTiempo(respondidas.size, N); else avisoCerrada(textoCerrada(respondidas.size, N));
+}
 function iniciarSala() {
+  sesion.alCerrarse(() => cerrarPartida(true));
   if (!sala) return;
-  /* El docente cerró la sala: con todo respondido se registra la nota; si faltan preguntas, queda guardado sin nota */
-  sala.alCerrarse(() => {
-    tablero.quitar(); if (terminado) return;
-    capa.hidden = true;
-    if (respondidas.size >= N) { finalizar(); return; }
-    vel.interrumpir(); guardar(); cerrada = true; corriendo = false;
-    avisoCerrada(textoCerrada(respondidas.size, N));
-  });
+  sala.alCerrarse(() => cerrarPartida(false));
   sala.mover(() => ({ lugar: st.puestos.filter(Boolean).length, dx: 0, dy: 0, puntos: st.salaPts || 0, prog: (st.salaOl || 0) / N, llegada: 0 }));
 }
 
