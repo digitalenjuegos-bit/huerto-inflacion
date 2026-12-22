@@ -11,7 +11,9 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import { crearVelocidad } from '../base/velocidad.js';
 import { iniciarEvaluacion } from '../base/estudiante.js';
-import { entrarSala, cuentaAtras, avisoCerrada } from '../base/sala.js';
+import { podioEnJuego } from '../base/podio.js';
+import { dormirOculto } from '../base/pulso.js';
+import { entrarSala, salidaComun, avisoCerrada } from '../base/sala.js';
 import { avisoTiempo } from '../base/candado.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
@@ -62,7 +64,7 @@ $('mmComo').addEventListener('click', () => { $('mmComoCapa').hidden = false; })
 $('mmComoCerrar').addEventListener('click', () => { $('mmComoCapa').hidden = true; });
 
 /* ══════════ Inicio (la base) ══════════ */
-let pausado = false;
+let pausado = false, mirando = false;   /* mirando: el podio está a la vista */
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
   reglasExtra: 'Antes de cada oleada respondes una pregunta: si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado.',
@@ -71,7 +73,7 @@ const sesion = await iniciarEvaluacion({
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
 const sala = await entrarSala({ sesion });
-if (sala && sala.salida) await cuentaAtras(x => (x === 'ya' ? sonar.oleada : sonar.moneda)());
+if (sala && sala.salida) await salidaComun(sala, x => (x === 'ya' ? sonar.oleada : sonar.moneda)());
 portada = false;
 $('portada').hidden = true; $('mmComoCapa').hidden = true;
 document.body.classList.remove('en-portada'); $('juego').hidden = false;
@@ -323,7 +325,10 @@ function iniciarSala() {
   sesion.alCerrarse(() => cerrarPartida(true));
   if (!sala) return;
   sala.alCerrarse(() => cerrarPartida(false));
-  sala.mover(() => ({ lugar: st.puestos.filter(Boolean).length, dx: 0, dy: 0, puntos: st.salaPts || 0, prog: (st.salaOl || 0) / N, llegada: 0 }));
+  sala.mover(() => ({ lugar: st.puestos.filter(Boolean).length, dx: 0, dy: 0, puntos: st.salaPts || 0, prog: (st.salaOl || 0) / N, llegada: 0 }), dormirOculto);   /* el puesto y los compañeros se mantienen al día aunque la ventana no se vea */
+  /* Podio en la pantalla del estudiante al terminar la competencia o cerrarse la sala */
+  podioEnJuego({ sala, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel: vel, jugando: () => !terminado && !cerrada, ocupado: () => !capa.hidden,
+    alAbrir() { mirando = true; }, alCerrar() { mirando = false; ultimo = performance.now(); } });
 }
 
 /* ══════════ Final ══════════ */
@@ -346,7 +351,7 @@ let ultimo = performance.now(), corriendo = true, acum = 0, refrescoBarra = 0;
 const PASO = 1 / 60;
 function cuadro(now) {
   const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now;
-  if (!pausado && !document.hidden) {
+  if (!pausado && !mirando && !document.hidden) {
     /* Pasos fijos de 1/60 s: a velocidad x2 se dan el doble de pasos iguales, así la física no cambia */
     acum += dt * (st.fase === 'oleada' ? velocidad : 1);
     let pasos = 0;

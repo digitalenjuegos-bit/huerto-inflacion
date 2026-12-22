@@ -16,7 +16,8 @@ export const JUEGO = {
   maxPreguntas: 20,
   palabraJugador: 'defensor',
   palabraJugadores: 'defensores',
-  sala: { unidad: ' pts', regla: 'Va primero quien suma más puntos: 10 por cada puesto a salvo al superar una oleada.' },             /* sala en línea: 10 puntos por puesto a salvo al superar cada oleada */
+  sala: { unidad: ' pts', regla: 'Va primero quien suma más puntos: 10 por cada puesto a salvo al superar una oleada.',
+    reloj: 'visible', adelanto: 6000, podio: { dir: 'juego/podio/', figuras: ['taller', 'torre', 'ancla'], nombres: { taller: 'Calabaza Ahorro', torre: 'Mazorca Bonos', ancla: 'Coliflor Ancla' } } },             /* sala en línea: 10 puntos por puesto a salvo al superar cada oleada */
   /* Desempate después de los aciertos ocultos: más puestos a salvo, luego más alzas detenidas */
   metricas: [
     { clave: 'respuesta', etiqueta: 'Tiempo de respuesta', formato: 'tiempo', orden: 'asc' },   /* solo de los aciertos; nunca toca la nota */
