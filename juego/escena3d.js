@@ -1,7 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════════════
    Huerto contra la Inflación — escena 3D (Three.js).
-   Todo es diseño propio: verduras defensoras y monstruos de la inflación hechos
-   con formas simples (esferas, cápsulas, conos), luces suaves y sombras.
+   Todo es diseño propio: verduras defensoras, monstruos de la inflación y barrio
+   modelados en Blender (carpeta modelos/, se cargan con modelos3d.js). Si un archivo
+   no llega, quedan las figuras simples armadas aquí (esferas, cápsulas, conos).
    El juego (juego.js) guarda las reglas; aquí solo se dibuja y se calcula qué
    casilla tocó el estudiante.
 
@@ -9,6 +10,7 @@
    Los monstruos usan x continua (0 = borde de los puestos, 9.4 = entrada).
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
+import { cargar, hay, modelo, MAT } from './modelos3d.js';
 
 export function crearEscena(canvas, { FILAS, COLS }) {
   let renderer;
@@ -74,7 +76,11 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   /* ══════════ Verduras defensoras ══════════ */
   function crearVerdura(tipo) {
     const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo); g.userData.cuerpo = cuerpo;
-    if (tipo === 'taller') {   /* Calabaza Ahorro: calabaza-alcancía con ranura y moneda que sube */
+    if (hay(tipo)) {   /* modelo de Blender; la moneda y el cañón van sueltos porque se mueven */
+      cuerpo.add(modelo(tipo));
+      if (tipo === 'taller') { const m = modelo('moneda'); cuerpo.add(m); g.userData.moneda = m; g.userData.gira = 'y'; }
+      if (tipo === 'torre') { const k = modelo('canon'); k.position.set(0.15, 0.4, 0.06); k.rotation.z = -Math.PI / 2; cuerpo.add(k); g.userData.canon = k; g.userData.largo = 1; }
+    } else if (tipo === 'taller') {   /* Calabaza Ahorro: calabaza-alcancía con ranura y moneda que sube */
       [[-0.13, '#e87a1a'], [0.13, '#e87a1a'], [0, '#f39a3a']].forEach(([x, c]) => cuerpo.add(malla(G.esfera, M(c), [x, 0.27, 0], [0.2, 0.24, 0.24])));
       cuerpo.add(malla(G.cil, M('#4f7d24'), [0, 0.53, 0], [0.04, 0.12, 0.04]));
       cuerpo.add(malla(G.caja, M('#7a3d0c'), [0, 0.5, 0], [0.16, 0.02, 0.05], false));
@@ -109,9 +115,19 @@ export function crearEscena(canvas, { FILAS, COLS }) {
 
   /* ══════════ Monstruos de la inflación ══════════ */
   const COLOR_M = { alza: ['#8e5bd6', '#5e3596'], veloz: ['#f08a2c', '#b25a10'], blindada: ['#d94a6a', '#8f2340'] };
+  const matBurbuja = new THREE.MeshStandardMaterial({ color: '#bfeaff', transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.2 });
   function crearMonstruo(tipo) {
     const [c1, c2] = COLOR_M[tipo], r = tipo === 'veloz' ? 0.2 : tipo === 'blindada' ? 0.3 : 0.24;
     const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
+    if (hay(tipo)) {
+      const matCuerpo = new THREE.MeshStandardMaterial({ color: c1, roughness: 0.5, vertexColors: true });
+      cuerpo.add(modelo(tipo, { cuerpo: matCuerpo }));
+      const piernas = [-1, 1].map(s => { const p = modelo('pierna-' + tipo); p.position.set(s * r * 0.45, 0.1, 0); g.add(p); return p; });
+      const boca = modelo('boca-' + tipo); boca.position.set(0, r * 0.75 + 0.12, r * 0.85); cuerpo.add(boca);
+      let burbuja = null;
+      if (tipo === 'blindada') { burbuja = malla(G.esfera, matBurbuja, [0, r + 0.14, 0], [r * 1.5], false); g.add(burbuja); }
+      g.userData = { cuerpo, piernas, boca, matCuerpo, burbuja, r, c1 }; g.rotation.y = -0.45; return g;
+    }
     const matCuerpo = new THREE.MeshStandardMaterial({ color: c1, roughness: 0.45, metalness: 0.05 });
     const panza = malla(G.esfera, matCuerpo, [0, r + 0.12, 0], [r, r * 1.05, r * 0.95]); cuerpo.add(panza);
     cuerpo.add(malla(G.esfera, M('#ffffff', { transparent: true, opacity: 0.35 }), [-r * 0.35, r * 1.55 + 0.12, r * 0.45], [r * 0.22, r * 0.14, r * 0.1], false));
@@ -133,24 +149,24 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     for (let k = -1; k <= 1; k++) { const d = malla(G.cono, M('#ffffff'), [k * r * 0.18, r * 0.09, r * 0.05], [r * 0.06, r * 0.12, r * 0.04], false); d.rotation.z = Math.PI; boca.add(d); }
     cuerpo.add(boca);
     let burbuja = null;
-    if (tipo === 'blindada') { burbuja = malla(G.esfera, new THREE.MeshStandardMaterial({ color: '#bfeaff', transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.2 }), [0, r + 0.12, 0], [r * 1.45], false); g.add(burbuja); }
+    if (tipo === 'blindada') { burbuja = malla(G.esfera, matBurbuja, [0, r + 0.12, 0], [r * 1.45], false); g.add(burbuja); }
     g.userData = { cuerpo, piernas, boca, matCuerpo, burbuja, r, c1 };
     g.rotation.y = -0.45;   /* camina hacia la izquierda mirando un poco a la cámara */
     return g;
   }
 
   /* ══════════ Escenario: huerto, puestos, calle y barrio ══════════ */
-  const fijo = new THREE.Group(); scene.add(fijo);
+  const fijo = new THREE.Group(), casero = new THREE.Group(); scene.add(fijo); fijo.add(casero);   /* casero = lo que reemplazan los modelos */
   const suelo = malla(new THREE.PlaneGeometry(80, 60), M('#c9a477'), [4.5, -0.01, 6], [1], false);
   suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; fijo.add(suelo);
   for (let f = 0; f < FILAS; f++) for (let c = 0; c < COLS; c++) {
     const t = malla(G.caja, M((f + c) % 2 ? '#9c6b40' : '#ad7a49'), [c + 0.5, 0.04, f + 0.5], [0.96, 0.08, 0.96], false);
-    t.receiveShadow = true; fijo.add(t);
+    t.receiveShadow = true; casero.add(t);
     /* surcos */
-    for (let k = -1; k <= 1; k++) { const s = malla(G.caja, M('#7e5230'), [c + 0.5, 0.085, f + 0.5 + k * 0.25], [0.8, 0.01, 0.05], false); s.receiveShadow = true; fijo.add(s); }
+    for (let k = -1; k <= 1; k++) { const s = malla(G.caja, M('#7e5230'), [c + 0.5, 0.085, f + 0.5 + k * 0.25], [0.8, 0.01, 0.05], false); s.receiveShadow = true; casero.add(s); }
   }
   /* bordes de pasto entre calles */
-  for (let f = 0; f <= FILAS; f++) fijo.add(malla(G.caja, M('#6e9e3a'), [COLS / 2, 0.05, f], [COLS + 0.2, 0.1, 0.06], false));
+  for (let f = 0; f <= FILAS; f++) casero.add(malla(G.caja, M('#6e9e3a'), [COLS / 2, 0.05, f], [COLS + 0.2, 0.1, 0.06], false));
   /* vereda y calle de fondo */
   const vereda = malla(G.caja, M('#b9b2a6'), [4.5, 0.06, -0.55], [30, 0.12, 0.9], false); vereda.receiveShadow = true; fijo.add(vereda);
   const calle = malla(G.caja, M('#5f6672'), [4.5, 0.02, -1.6], [30, 0.04, 1.2], false); calle.receiveShadow = true; fijo.add(calle);
@@ -162,7 +178,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     const techo = malla(G.techo, M('#7a4b3a'), [0, h + 0.4, 0], [1.5, 0.8, 1.15]); techo.rotation.y = Math.PI / 4; casa.add(techo);
     [-0.45, 0.45].forEach(dx => casa.add(malla(G.caja, M('#fff3c4', { emissive: '#ffd77a', emissiveIntensity: 0.5 }), [dx, h * 0.62, 0.71], [0.32, 0.32, 0.02], false)));
     casa.add(malla(G.caja, M('#6b4430'), [0, 0.35, 0.71], [0.34, 0.7, 0.02], false));
-    casa.position.set(x, 0, -3.3); fijo.add(casa);
+    casa.position.set(x, 0, -3.3); casero.add(casa);
   }
   /* faroles */
   const lucesFarol = [];
@@ -171,7 +187,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     farol.add(malla(G.cil, M('#3d4654'), [0, 0.9, 0], [0.05, 1.8, 0.05]));
     farol.add(malla(G.caja, M('#3d4654'), [0, 1.85, 0], [0.24, 0.2, 0.24]));
     const luz = malla(G.esfera, new THREE.MeshStandardMaterial({ color: '#ffe07a', emissive: '#ffcf4a', emissiveIntensity: 1.2 }), [0, 1.82, 0], [0.09], false);
-    farol.add(luz); lucesFarol.push(luz); farol.position.set(x, 0, -0.95); fijo.add(farol);
+    luz.position.set(x, 1.82, -0.95); fijo.add(luz); lucesFarol.push(luz); farol.position.set(x, 0, -0.95); casero.add(farol);
   }
   /* puestos del mercado (a la izquierda de cada calle) */
   const TOLDO = ['#e4513f', '#2f7de1', '#f2b632', '#3bb273', '#9b59d0'];
@@ -192,10 +208,54 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     escoba.add(malla(G.cono, M('#e9c46a'), [0, 0.08, 0], [0.13, 0.22, 0.13]));
     escoba.add(malla(G.cil, M('#c0392b'), [0, 0.2, 0], [0.11, 0.04, 0.11]));
     escoba.rotation.z = -0.35; escoba.position.set(0.55, 0, 0.28); p.add(escoba);
-    p.userData = { mesa, toldo, frutas, cartelCerrado, escoba, colorToldo: TOLDO[f] };
+    const pinta = abierto => toldo.children.forEach((m, k) => { m.material = abierto ? M(k % 2 ? '#ffffff' : TOLDO[f]) : M(k % 2 ? '#d8d2c8' : '#9c948a'); });
+    p.userData = { frutas, cartelCerrado, escoba, pinta };
     fijo.add(p); puestos.push(p);
   }
   fijo.traverse(o => { if (o.isMesh && o !== suelo) o.receiveShadow = true; });
+
+  /* ── El mismo escenario con los modelos de Blender. Lo repetido se dibuja de una vez (InstancedMesh). ── */
+  const luzVentana = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ffc45a', emissiveIntensity: 0.55 });
+  const tinte = color => M(color, { vertexColors: true }), obj = new THREE.Object3D(), color = new THREE.Color();
+  /* lugares: [x, y, z, giro, escala, color] */
+  function repetir(grupo, lugares, sombra = true) {
+    modelo(grupo, { luz: luzVentana, tinte: tinte('#ffffff') }).children.forEach(parte => {
+      const im = new THREE.InstancedMesh(parte.geometry, parte.material, lugares.length), pinta = parte.material === tinte('#ffffff');
+      lugares.forEach(([x, y, z, giro = 0, esc = 1, col = '#ffffff'], k) => { obj.position.set(x, y, z); obj.rotation.set(0, giro, 0); obj.scale.setScalar(esc); obj.updateMatrix(); im.setMatrixAt(k, obj.matrix); if (pinta) im.setColorAt(k, color.set(col)); });
+      im.castShadow = sombra; im.receiveShadow = true; fijo.add(im);
+    });
+  }
+  function ponerEscenario() {
+    fijo.remove(casero);
+    const tierra = [], pasto = [];
+    for (let f = 0; f < FILAS; f++) for (let c = 0; c < COLS; c++) tierra.push([c + 0.5, 0, f + 0.5, 0, 1, (f + c) % 2 ? '#a8713f' : '#bf8650']);
+    for (let f = 0; f <= FILAS; f++) for (let c = 0; c < COLS; c++) pasto.push([c + 0.5, 0, f, (f + c) % 2 ? Math.PI : 0]);
+    repetir('parcela', tierra, false); repetir('pasto', pasto, false);
+    for (let n = 0; n < 3; n++) repetir('casa-' + n, [0, 1, 2].map(k => { const i = k * 3 + n; return [-6 + i * 2.6, 0, -3.3, 0, 1, ['#ef9d7a', '#f5cb7c', '#a9c4dd', '#eab0ae', '#b9d79a'][i % 5]]; }));
+    repetir('farol', lucesFarol.map(l => [l.position.x, 0, -0.95]));
+    repetir('arbol', [[-4.7, 0, -1.9, 0.4, 1], [-2.2, 0, 0.2, 1.2, 0.85], [-2.5, 0, 4.9, 2.4, 0.8], [11.4, 0, 0.4, 2, 1], [11.9, 0, 3.4, 0.7, 0.85], [-7, 0, 2, 3, 1.1], [14.5, 0, 1.6, 1.5, 1.1]]);
+    repetir('barril', [[-1.62, 0, 1, 0, 0.9], [-1.62, 0, 4.05, 1, 0.9]]); repetir('saco', [[-1.6, 0, 2.05, 1.2, 1], [-1.7, 0, 3, 1.5, 0.9], [-1.6, 0, 3.32, 1.3, 0.75]]);
+    repetir('cerca', Array.from({ length: COLS + 2 }, (_, c) => [c - 0.5, 0, -0.1, -Math.PI / 2, 1]));
+    const rayas = new THREE.InstancedMesh(G.caja, M('#d9d4c4'), 13);
+    for (let k = 0; k < 13; k++) { obj.position.set(-9 + k * 2.2, 0.043, -1.6); obj.rotation.set(0, 0, 0); obj.scale.set(1, 0.01, 0.07); obj.updateMatrix(); rayas.setMatrixAt(k, obj.matrix); } fijo.add(rayas);
+    puestos.forEach((p, f) => {
+      p.clear();
+      const toldo = modelo('toldo', { tinte: tinte(TOLDO[f]) }), frutas = modelo('frutas-' + f % 3), cartelCerrado = modelo('cerrado'), escoba = modelo('escoba');
+      const [franja, blanca] = ['tinte', 'fijo'].map(n => toldo.children.find(m => (m.material === MAT.fijo) === (n === 'fijo')));
+      toldo.position.y = 1.16; toldo.rotation.z = -0.1; escoba.rotation.z = -0.3; escoba.position.set(0.55, 0, 0.3);
+      p.add(modelo('puesto'), toldo, frutas, cartelCerrado, escoba); p.traverse(o => { if (o.isMesh) o.receiveShadow = o.parent !== toldo; });
+      p.userData = { frutas, cartelCerrado, escoba, pinta: abierto => { franja.material = tinte(abierto ? TOLDO[f] : '#9c948a'); blanca.material = abierto ? MAT.fijo : tinte('#d8d2c8'); } };
+    });
+  }
+  /* El juego arranca mostrando solo el cielo hasta que llegan los modelos (o 3 s, y entonces usa las figuras simples) */
+  let listo = false;
+  const sinModelos = location.hostname === 'localhost' && new URLSearchParams(location.search).has('codigo');   /* prueba del respaldo */
+  if (sinModelos) listo = true;
+  else {
+    setTimeout(() => { listo = true; }, 3000);
+    Promise.all([cargar('personajes').then(ok => { if (ok) { vivos.forEach(m => scene.remove(m)); vivos.clear(); if (fantasma) scene.remove(fantasma); fantasma = fantasmaTipo = null; } }),
+      cargar('escenario').then(ok => { if (ok) ponerEscenario(); })]).catch(e => console.warn('Modelos:', e.message)).then(() => { listo = true; });
+  }
 
   /* Marcador de entrada «!» (textura propia) */
   const texAviso = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -281,13 +341,15 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     const dt = Math.min(0.05, (t - tAnterior) / 1000); tAnterior = t;
     modoPortada = !!e.portada; scene.background = modoPortada ? cieloPortada : cieloJuego;
     sacudir = e.sacudir || 0;
+    if (!listo) { ubicarCamara(t); fijo.visible = false; renderer.render(scene, camera); return; }
+    fijo.visible = true;
     lucesFarol.forEach((l, k) => { l.material.emissiveIntensity = 1 + 0.3 * Math.sin(t / 400 + k); });
 
     /* Puestos y escobas */
     puestos.forEach((p, f) => {
       const abierto = e.puestos[f], u = p.userData;
       u.frutas.visible = abierto; u.cartelCerrado.visible = !abierto;
-      u.toldo.children.forEach((m, k) => { m.material = abierto ? M(k % 2 ? '#ffffff' : u.colorToldo) : M(k % 2 ? '#d8d2c8' : '#9c948a'); });
+      if (u.estaba !== abierto) { u.pinta(abierto); u.estaba = abierto; }
       u.escoba.visible = !!(e.escobas && e.escobas[f] === true);
     });
     vivos.forEach(m => { m.userData.visto = false; });
@@ -299,8 +361,8 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       const nace = i.nace != null ? Math.min(1, (performance.now() - i.nace) / 260) : 1;
       const resp = 1 + Math.sin(t / 300 + i.c + i.f) * 0.03, golpe = i.golpeT > 0;
       u.cuerpo.scale.set((1 + Math.sin(nace * Math.PI) * 0.25) * (golpe ? 1.08 : 1), (0.5 + 0.5 * nace) * resp * (golpe ? 0.9 : 1), 1);
-      if (u.moneda) { const s = (t / 700 + i.c * 0.3) % 1; u.moneda.position.y = 0.62 + s * 0.3; u.moneda.rotation.z = t / 200; u.moneda.visible = s < 0.85; }
-      if (u.canon) u.canon.scale.y = 0.12 * (1 + Math.max(0, 1 - (i.carga || 0) * 3) * 0.6);
+      if (u.moneda) { const s = (t / 700 + i.c * 0.3) % 1; u.moneda.position.y = 0.62 + s * 0.3; u.moneda.rotation[u.gira || 'z'] = t / (u.gira ? 450 : 200); u.moneda.visible = s < 0.85; }
+      if (u.canon) u.canon.scale.y = (u.largo || 0.12) * (1 + Math.max(0, 1 - (i.carga || 0) * 3) * 0.6);
       m.position.x += golpe ? (Math.random() - 0.5) * 0.03 : 0;
     });
     /* Monstruos */
@@ -323,7 +385,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     });
     /* Escobas que barren */
     (e.barridas || []).forEach(b => {
-      const m = obtener(b, () => { const g = new THREE.Group(); g.add(malla(G.cil, M('#9a6a3a'), [0, 0.5, 0], [0.03, 0.8, 0.03])); g.add(malla(G.cono, M('#e9c46a'), [0, 0.1, 0], [0.18, 0.28, 0.18])); return g; });
+      const m = obtener(b, () => { if (hay('escoba')) { const e = modelo('escoba'); e.scale.setScalar(1.25); return e; } const g = new THREE.Group(); g.add(malla(G.cil, M('#9a6a3a'), [0, 0.5, 0], [0.03, 0.8, 0.03])); g.add(malla(G.cono, M('#e9c46a'), [0, 0.1, 0], [0.18, 0.28, 0.18])); return g; });
       m.position.set(b.x, 0.08, b.f + 0.5); m.rotation.z = -0.6 + Math.sin(t / 60) * 0.4;
       if (Math.random() < 0.4) chispear(b.x, b.f, '#e9c46a', 1, 0.6, 0.15);
     });
@@ -367,5 +429,5 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     renderer.render(scene, camera);
   }
 
-  return { render, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
+  return { render, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }
