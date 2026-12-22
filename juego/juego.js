@@ -317,7 +317,7 @@ function cerrarPartida(porHora) {
   capa.hidden = true;
   if (respondidas.size >= N) { finalizar(); return; }
   vel.interrumpir(); guardar(); cerrada = true; corriendo = false;
-  if (porHora) avisoTiempo(respondidas.size, N); else avisoCerrada(textoCerrada(respondidas.size, N));
+  if (porHora) avisoTiempo(respondidas.size, N); else { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); }
 }
 function iniciarSala() {
   sesion.alCerrarse(() => cerrarPartida(true));
@@ -338,7 +338,7 @@ async function finalizar() {
   const sg = Math.round(st.tiempoMs / 1000);
   sesion.mostrarResumen($('final'), res, { titulo: puestos === 5 ? '¡HUERTO DEFENDIDO!' : 'DEFENSA TERMINADA', subtitulo: puestos === 5 ? 'Ningún monstruo de la inflación llegó al mercado.' : 'Salvaste ' + puestos + ' de los 5 puestos del mercado.',
     datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo de juego', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
-  if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(tablero.fin || s); if (t) $('final').append(t); }).catch(() => {});
+  if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(tablero.fin || s, sala); if (t) $('final').append(t); }).catch(() => {});
 }
 
 /* ══════════ Bucle ══════════ */
