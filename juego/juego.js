@@ -30,7 +30,7 @@ const INST = {
   muro:   { nombre: 'Papa Reserva', icono: '🥔', costo: 50, vida: 18, recarga: 10, desc: 'Aguanta y frena' },
   ancla:  { nombre: 'Coliflor Ancla', icono: '🥦', costo: 150, vida: 5, cada: 2, recarga: 12, desc: 'Congela precios' }
 };
-const ORDEN = ['taller', 'torre', 'muro', 'ancla'];
+const ORDEN = ['taller', 'torre', 'muro', 'ancla'], CADA = Object.fromEntries(ORDEN.map(k => [k, INST[k].cada]));
 /* Monstruos de la inflación: diseños propios (blobs con cuernos de etiqueta de precio) */
 const ALZAS = {
   alza:     { nombre: 'Inflatón', vida: 7, vel: 0.32, color: '#8e5bd6', oscuro: '#5e3596' },
@@ -363,7 +363,7 @@ function cuadro(now) {
     if (now - refrescoBarra > 250) { refrescoBarra = now; document.querySelectorAll('.mm-carta[data-tipo]').forEach(b => { const k = b.dataset.tipo; b.style.setProperty('--rec', recargas[k] > 0 ? recargas[k] / INST[k].recarga : 0); b.classList.toggle('recarga', recargas[k] > 0); b.classList.toggle('caro', st.monedas < INST[k].costo); }); }
   }
   barraOleada();
-  if (E3) E3.render({ puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
+  if (E3) E3.render({ cada: CADA, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
     avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia(),
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);

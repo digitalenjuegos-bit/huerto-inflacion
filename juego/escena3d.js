@@ -10,6 +10,7 @@
    Los monstruos usan x continua (0 = borde de los puestos, 9.4 = entrada).
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
+import { crearMovimiento } from './movimiento.js';
 import { cargar, hay, modelo, MAT } from './modelos3d.js';
 
 export function crearEscena(canvas, { FILAS, COLS }) {
@@ -336,6 +337,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   function aPantalla(x, f, y = 0.4) { v.set(x, y, f + 0.5).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
 
   /* ══════════ Dibujar un cuadro ══════════ */
+  const movi = crearMovimiento(scene, renderer, camera);   /* efectos de movimiento: solo dibujan */
   let tAnterior = performance.now();
   function render(e, t) {
     const dt = Math.min(0.05, (t - tAnterior) / 1000); tAnterior = t;
@@ -358,20 +360,15 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     (e.inst || []).forEach(i => {
       const m = obtener(i, () => crearVerdura(i.tipo)), u = m.userData;
       m.position.set(i.c + 0.5, 0.08, i.f + 0.5);
-      const nace = i.nace != null ? Math.min(1, (performance.now() - i.nace) / 260) : 1;
-      const resp = 1 + Math.sin(t / 300 + i.c + i.f) * 0.03, golpe = i.golpeT > 0;
-      u.cuerpo.scale.set((1 + Math.sin(nace * Math.PI) * 0.25) * (golpe ? 1.08 : 1), (0.5 + 0.5 * nace) * resp * (golpe ? 0.9 : 1), 1);
+      const cada = e.cada && e.cada[i.tipo], blanco = cada && i.tipo !== 'taller' && (e.alzas || []).some(a => a.f === i.f && a.x > i.c + 0.3 && a.x < COLS + 0.3);
+      movi.verdura(m, i, t, dt, blanco ? Math.max(0, Math.min(1, ((i.carga || 0) - cada + 0.28) / 0.28)) : 0);
       if (u.moneda) { const s = (t / 700 + i.c * 0.3) % 1; u.moneda.position.y = 0.62 + s * 0.3; u.moneda.rotation[u.gira || 'z'] = t / (u.gira ? 450 : 200); u.moneda.visible = s < 0.85; }
-      if (u.canon) u.canon.scale.y = (u.largo || 0.12) * (1 + Math.max(0, 1 - (i.carga || 0) * 3) * 0.6);
-      m.position.x += golpe ? (Math.random() - 0.5) * 0.03 : 0;
     });
     /* Monstruos */
     (e.alzas || []).forEach(a => {
       const m = obtener(a, () => crearMonstruo(a.tipo)), u = m.userData;
-      const paso = Math.sin(t / 140 + a.id * 1.7);
       m.position.set(a.x, 0.08, a.f + 0.5);
-      u.cuerpo.position.y = Math.abs(paso) * 0.05; u.cuerpo.rotation.z = paso * 0.08;
-      u.piernas[0].position.x = -u.r * 0.45 + paso * 0.05; u.piernas[1].position.x = u.r * 0.45 - paso * 0.05;
+      movi.monstruo(m, a, t, dt);
       const abre = a.mordiendo ? (0.5 + 0.5 * Math.sin(t / 70)) : 0.2;
       u.boca.scale.set(1, 1 + abre * 1.6, 1);
       u.matCuerpo.color.set(a.lentoT > 0 ? '#9fd9ee' : u.c1);
@@ -381,16 +378,18 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     /* Tiros */
     (e.tiros || []).forEach(b => {
       const m = obtener(b, () => malla(geoTiro, b.ancla ? M('#bfe6f5', { emissive: '#6fc3e6', emissiveIntensity: 0.5 }) : M('#f5cf3a', { emissive: '#b07a12', emissiveIntensity: 0.3 })));
-      m.position.set(b.x, 0.48 + Math.sin(b.x * 3) * 0.04, b.f + 0.5); m.rotation.y += 0.3;
+      m.position.set(b.x, 0.48 + Math.sin(b.x * 3) * 0.04, b.f + 0.5); b.x0 ??= b.x; movi.tiro(m, b);
     });
     /* Escobas que barren */
     (e.barridas || []).forEach(b => {
       const m = obtener(b, () => { if (hay('escoba')) { const e = modelo('escoba'); e.scale.setScalar(1.25); return e; } const g = new THREE.Group(); g.add(malla(G.cil, M('#9a6a3a'), [0, 0.5, 0], [0.03, 0.8, 0.03])); g.add(malla(G.cono, M('#e9c46a'), [0, 0.1, 0], [0.18, 0.28, 0.18])); return g; });
-      m.position.set(b.x, 0.08, b.f + 0.5); m.rotation.z = -0.6 + Math.sin(t / 60) * 0.4;
+      m.position.set(b.x, 0.08, b.f + 0.5); m.rotation.z = -0.6 + Math.sin(t / 60) * 0.4; movi.barre(b, dt);
       if (Math.random() < 0.4) chispear(b.x, b.f, '#e9c46a', 1, 0.6, 0.15);
     });
     /* Lo que ya no está en el juego se quita de la escena */
-    vivos.forEach((m, obj) => { if (!m.userData.visto) { scene.remove(m); vivos.delete(obj); } });
+    vivos.forEach((m, obj) => { if (!m.userData.visto) { if (!movi.despedir(m, obj)) scene.remove(m); vivos.delete(obj); } });
+
+    movi.cerrar(dt, e.lento);
 
     /* Avisos de entrada */
     avisos.forEach((s, f) => { s.visible = !!(e.avisos && e.avisos.includes(f)); s.position.y = 0.75 + Math.sin(t / 180) * 0.08; });
@@ -429,5 +428,5 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     renderer.render(scene, camera);
   }
 
-  return { render, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
+  return { render, movi, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }
