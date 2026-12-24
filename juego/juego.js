@@ -367,7 +367,7 @@ function cuadro(now) {
     if (now - refrescoBarra > 250) { refrescoBarra = now; document.querySelectorAll('.mm-carta[data-tipo]').forEach(b => { const k = b.dataset.tipo; b.style.setProperty('--rec', recargas[k] > 0 ? recargas[k] / INST[k].recarga : 0); b.classList.toggle('recarga', recargas[k] > 0); b.classList.toggle('caro', st.monedas < INST[k].costo); }); }
   }
   barraOleada();
-  if (E3) E3.render({ cada: CADA, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
+  if (E3) E3.render({ cada: CADA, avance: N > 1 ? (st.oleada - 1) / (N - 1) : 0, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
     avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia(),
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);

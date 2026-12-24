@@ -11,6 +11,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
 import { crearMovimiento } from './movimiento.js';
+import { crearAmbiente } from './ambiente.js';
 import { cargar, hay, modelo, MAT } from './modelos3d.js';
 
 export function crearEscena(canvas, { FILAS, COLS }) {
@@ -311,6 +312,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       const D = Math.max(11.5, 6.1 / (Math.tan(20 * Math.PI / 180) * asp));
       const zc = asp < 1 ? 1.4 : 2.2;   /* en pantallas altas se mira más al fondo: el huerto baja y queda centrado */
       objetivo.set(4.2, 0, zc);
+      scene.fog.near = Math.max(22, D + 8); scene.fog.far = scene.fog.near + 26;   /* en celular la cámara está lejos: la bruma no debe cubrir el huerto */
       camera.position.set(4.2, 0.74 * D, zc + 0.67 * D);
     }
     if (sacudir > 0) camera.position.x += (Math.random() - 0.5) * sacudir * 0.5, camera.position.y += (Math.random() - 0.5) * sacudir * 0.5;
@@ -337,6 +339,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   function aPantalla(x, f, y = 0.4) { v.set(x, y, f + 0.5).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
 
   /* ══════════ Dibujar un cuadro ══════════ */
+  const ambiente = crearAmbiente({ scene, renderer, hemi, sol, faroles: lucesFarol, ventana: luzVentana });   /* tarde, faroles, hojas y aves: solo se ve */
   const movi = crearMovimiento(scene, renderer, camera);   /* efectos de movimiento: solo dibujan */
   let tAnterior = performance.now();
   function render(e, t) {
@@ -389,7 +392,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     /* Lo que ya no está en el juego se quita de la escena */
     vivos.forEach((m, obj) => { if (!m.userData.visto) { if (!movi.despedir(m, obj)) scene.remove(m); vivos.delete(obj); } });
 
-    movi.cerrar(dt, e.lento);
+    ambiente.mover(dt, e.avance || 0, movi.fx.potencia, modoPortada, t); movi.cerrar(dt, e.lento);
 
     /* Avisos de entrada */
     avisos.forEach((s, f) => { s.visible = !!(e.avisos && e.avisos.includes(f)); s.position.y = 0.75 + Math.sin(t / 180) * 0.08; });
@@ -428,5 +431,5 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     renderer.render(scene, camera);
   }
 
-  return { render, movi, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
+  return { render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }
