@@ -16,6 +16,7 @@ import { dormirOculto } from '../base/pulso.js';
 import { entrarSala, salidaComun, avisoCerrada } from '../base/sala.js';
 import { avisoTiempo } from '../base/candado.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
+import { crearCelebracion } from './celebrar.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
 import { crearEscena } from './escena3d.js';
 
@@ -210,7 +211,9 @@ function finOleada() {
 }
 
 /* ══════════ Preguntas ══════════ */
-const capa = $('mmCapa'), card = $('mmCard');
+const capa = $('mmCapa'), card = $('mmCard'), VERDURAS = ['torre', 'taller', 'ancla'];
+const celebra = crearCelebracion({ figura: () => './juego/podio/' + VERDURAS[respondidas.size % 3] + '.webp' });   /* solo visual: se turnan las verduras */
+VERDURAS.forEach(v => { new Image().src = './juego/podio/' + v + '.webp'; });
 function abrir(...hijos) { card.textContent = ''; card.append(...hijos); capa.hidden = false; }
 function siguiente() {
   if (cerrada) return;
@@ -228,10 +231,11 @@ function responder(p, i, botones) {
   st.monedas += r.ok ? 150 : 50; st.extra = r.ok ? 0 : 2; st.oleada = respondidas.size;
   (r.ok ? sonar.acierto : sonar.fallo)();
   botones.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
+  r.ok ? celebra.acertar(botones[i], card) : celebra.fallar(botones[i], botones[r.correctaIdx]);
   card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Recibes 150 monedas para invertir.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '. Recibes solo 50 monedas y llegan 2 monstruos más.'));
   if (r.explicacion) card.append(el('p', 'mm-exp', r.explicacion.replace(/\*\*/g, '')));
   const fila = el('div', 'ev-row'), b = el('button', 'ev-btn verde', 'A DEFENDER ▸'); b.type = 'button';
-  b.addEventListener('click', () => { capa.hidden = true; empezarOleada(); }); fila.append(b); card.append(fila);
+  b.addEventListener('click', () => { capa.hidden = true; celebra.limpiar(); empezarOleada(); }); fila.append(b); card.append(fila);
   st.fase = 'listo'; guardar(); hud();
 }
 
