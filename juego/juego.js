@@ -264,7 +264,7 @@ function responder(p, i, botones) {
   (r.ok ? sonar.acierto : sonar.fallo)();
   botones.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
   r.ok ? celebra.acertar(botones[i], card) : celebra.fallar(botones[i], botones[r.correctaIdx]);
-  card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Recibes 150 monedas para invertir.' : (r.oculta ? 'No era esa. Verás la correcta cuando se cierre la tarea.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.') + ' Recibes solo 50 monedas y llegan 2 monstruos más.'));
+  card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Recibes 150 monedas para invertir.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.' + ' Recibes solo 50 monedas y llegan 2 monstruos más.'));
   if (r.explicacion) card.append(el('p', 'mm-exp', r.explicacion.replace(/\*\*/g, '')));
   const fila = el('div', 'ev-row'), b = el('button', 'ev-btn verde', 'A DEFENDER ▸'); b.type = 'button';
   b.addEventListener('click', () => { capa.hidden = true; celebra.limpiar(); empezarOleada(); }); fila.append(b); card.append(fila);
