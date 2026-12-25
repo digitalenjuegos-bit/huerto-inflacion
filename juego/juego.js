@@ -66,12 +66,12 @@ $('mmComo').addEventListener('click', () => { $('mmComoCapa').hidden = false; })
 $('mmComoCerrar').addEventListener('click', () => { $('mmComoCapa').hidden = true; });
 
 /* ══════════ Inicio (la base) ══════════ */
-let pausado = false, mirando = false;   /* mirando: el podio está a la vista */
+let estabaEnPausa = false, pausado = false, mirando = false;   /* mirando: el podio está a la vista */
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
   reglasExtra: 'Antes de cada oleada respondes una pregunta: si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado.',
-  alAbrirDocente: () => { pausado = true; },
-  alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
+  alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; },
+  alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
 const sala = sesion.tarea ? null : await entrarSala({ sesion });
