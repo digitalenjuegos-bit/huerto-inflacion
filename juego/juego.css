@@ -105,3 +105,15 @@ body.en-final #mmEscena { display: none; }
 .mm-op:hover:not(:disabled) { border-color: #4a7f1f; background: #f3f8e4; }
 .mm-op.ok { border-color: #2c9a5e; background: #e3f6ea; font-weight: 800; } .mm-op.ok .mm-letra { background: #1f7a3d; }
 .mm-op.bad { border-color: #d8412f; background: #fde8e8; } .mm-op.bad .mm-letra { background: #b3261e; }
+
+/* Nueve verduras: tarjetas con el personaje, que se encogen para caber */
+.mm-carta { width: min(112px, calc((100vw - 110px) / 10)); min-width: 0; } .mm-carta .mm-ic { height: 44px; display: grid; place-items: center; } .mm-carta .mm-ic img { height: 46px; width: 46px; object-fit: contain; pointer-events: none; }
+.mm-carta b, .mm-carta em { font-style: normal; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .mm-carta em { font-size: 10.5px; color: #8a5a32; } .mm-carta small { line-height: 1.15; }
+@media (max-width: 1100px) { .mm-bar { gap: 5px; padding: 6px; } .mm-carta { font-size: 11px; } .mm-carta em { display: none; } .mm-carta small { font-size: 9.5px; } }
+@media (max-width: 600px) { .mm-bar { width: calc(100vw - 12px); display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .mm-carta { width: auto; min-height: 62px; font-size: 10px; } .mm-carta .mm-ic, .mm-carta .mm-ic img { height: 34px; } .mm-barra-ol { bottom: 152px; } .mm-girar { bottom: 186px; } }
+@media (min-width: 601px) { .mm-barra-ol { bottom: 146px; } }
+/* Celular acostado: tarjetas bajas, solo dibujo y nombre */
+@media (min-width: 601px) and (max-height: 480px) { .mm-bar { bottom: 4px; padding: 4px; } .mm-carta { min-height: 0; padding: 2px; font-size: 10px; } .mm-carta small { display: none; } .mm-carta .mm-ic, .mm-carta .mm-ic img { height: 32px; } .mm-barra-ol { bottom: 72px; } }
+/* Donde no cabe la descripción, el precio va sobre el dibujo */
+.mm-carta .mm-ic { position: relative; }
+@media (max-width: 600px), (max-height: 480px) { .mm-carta .mm-ic[data-costo]::after { content: attr(data-costo); position: absolute; right: -14px; top: 0; padding: 2px 4px; border-radius: 7px; background: #ffd23f; color: #5a3a08; font: 800 10px/1 var(--ev-fuente); } }

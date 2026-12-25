@@ -109,6 +109,9 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       [[-0.05, 0.6, 0.06], [0.1, 0.52, 0.12]].forEach(p => cuerpo.add(malla(G.esferaBaja, M('#bfe6f5', { emissive: '#3a7ea0', emissiveIntensity: 0.3 }), p, [0.04], false)));
       const buf = malla(G.toro, M('#2f7de1'), [0, 0.2, 0], [0.18, 0.18, 0.18]); buf.rotation.x = Math.PI / 2; cuerpo.add(buf);
       ojos(cuerpo, 0, 0.36, 0.2, 0.045);
+    } else {   /* respaldo simple de las verduras nuevas, si el archivo de Blender no carga */
+      const [c, w, h] = { rabano: ['#d92f68', 0.2, 0.2], zanahoria: ['#ee7f27', 0.16, 0.3], lechuga: ['#93d35c', 0.26, 0.22], cebolla: ['#c777bd', 0.24, 0.27], tomate: ['#e5392b', 0.27, 0.23] }[tipo] || ['#8bc34a', 0.22, 0.22];
+      cuerpo.add(malla(G.esfera, M(c), [0, h, 0], [w, h, w])); cuerpo.add(malla(G.cil, M('#5fa832'), [0, h * 2 + 0.05, 0], [0.04, 0.14, 0.04])); ojos(cuerpo, 0, h * 1.15, w * 0.85, 0.05); boca(cuerpo, 0, h * 0.8, w * 0.92, 0.05);
     }
     g.traverse(o => { if (o.isMesh) o.userData.matBase = o.material; });
     g.rotation.y = 0.35;   /* mira hacia la entrada de los monstruos y a la cámara */
@@ -363,8 +366,11 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     (e.inst || []).forEach(i => {
       const m = obtener(i, () => crearVerdura(i.tipo)), u = m.userData;
       m.position.set(i.c + 0.5, 0.08, i.f + 0.5);
-      const cada = e.cada && e.cada[i.tipo], blanco = cada && i.tipo !== 'taller' && (e.alzas || []).some(a => a.f === i.f && a.x > i.c + 0.3 && a.x < COLS + 0.3);
+      const cada = e.cada && e.cada[i.tipo], blanco = cada && i.tipo !== 'taller' && i.tipo !== 'lechuga' && (e.alzas || []).some(a => (a.f === i.f || (i.tipo === 'tomate' && Math.abs(a.f - i.f) === 1)) && a.x > i.c + 0.3 && a.x < COLS + 0.3);
       movi.verdura(m, i, t, dt, blanco ? Math.max(0, Math.min(1, ((i.carga || 0) - cada + 0.28) / 0.28)) : 0);
+      if (i.tipo === 'rabano') { const l = Math.min(1, (i.carga || 0) / 9); m.position.y -= 0.26 * (1 - Math.max(0, l * 6 - 5)); if (l >= 1) u.cuerpo.rotation.z += Math.sin(t / 90) * 0.03; }   /* sale de la tierra cuando está listo */
+      if (i.tipo === 'cebolla') { const l = Math.min(1, (i.carga || 0) / 1.3); u.cuerpo.scale.multiplyScalar(1 + l * 0.22 + Math.sin(t / 35) * 0.05 * l); }
+      if (i.tipo === 'zanahoria') movi.impulso(i, e.inst, t);
       if (u.moneda) { const s = (t / 700 + i.c * 0.3) % 1; u.moneda.position.y = 0.62 + s * 0.3; u.moneda.rotation[u.gira || 'z'] = t / (u.gira ? 450 : 200); u.moneda.visible = s < 0.85; }
     });
     /* Monstruos */
@@ -380,8 +386,8 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     });
     /* Tiros */
     (e.tiros || []).forEach(b => {
-      const m = obtener(b, () => malla(geoTiro, b.ancla ? M('#bfe6f5', { emissive: '#6fc3e6', emissiveIntensity: 0.5 }) : M('#f5cf3a', { emissive: '#b07a12', emissiveIntensity: 0.3 })));
-      m.position.set(b.x, 0.48 + Math.sin(b.x * 3) * 0.04, b.f + 0.5); b.x0 ??= b.x; movi.tiro(m, b);
+      const m = obtener(b, () => malla(geoTiro, b.ancla ? M('#bfe6f5', { emissive: '#6fc3e6', emissiveIntensity: 0.5 }) : b.tomate ? M('#ff4a32', { emissive: '#a01c10', emissiveIntensity: 0.4 }) : M('#f5cf3a', { emissive: '#b07a12', emissiveIntensity: 0.3 })));
+      m.position.set(b.x, 0.48 + Math.sin(b.x * 3) * 0.04, b.f + 0.5); b.x0 ??= b.x; if (b.de != null) m.position.z = 0.5 + b.de + (b.f - b.de) * Math.min(1, (b.x - b.x0) / 0.7); movi.tiro(m, b);
     });
     /* Escobas que barren */
     (e.barridas || []).forEach(b => {
@@ -431,5 +437,8 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     renderer.render(scene, camera);
   }
 
-  return { render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
+  /* Golpe único del Rábano (chispas) y de la Cebolla (frío en 3 calles); curación de la Lechuga */
+  function estallar(x, f, tipo) { const z = f + 0.5, fx = movi.fx, c = tipo === 'cebolla'; fx.fogonazo(x, 0.5, z, c ? '#e6b8ff' : '#ffd0de', c ? 2.4 : 1.4); fx.estallido(x, 0.45, z, c ? '#c98cff' : '#ff5a8a', c ? 34 : 22, c ? 1.3 : 1, { color2: c ? '#bfeaff' : '#fff0a8', tam: 0.26 }); fx.onda(x, 0.14, z, c ? '#bfeaff' : '#ff8ab0', { radio: c ? 3.4 : 1.6, vida: 0.6 }); chispear(x, f, c ? '#d9b3ff' : '#8a5a32', 14, 1.4); }
+  function curar(x, f, x2, f2) { const fx = movi.fx; for (let k = 0; k < 7; k++) { const p = k / 6; fx.luz(x + (x2 - x) * p, 0.6 + Math.sin(p * Math.PI) * 0.35, f + 0.5 + (f2 - f) * p, k % 2 ? '#9dff8a' : '#ff9ab0', { vy: 0.5, tam: 0.2, vida: 0.5 + p * 0.25 }); } fx.onda(x2, 0.14, f2 + 0.5, '#9dff8a', { radio: 0.9, vida: 0.5 }); }
+  return { estallar, curar, render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }

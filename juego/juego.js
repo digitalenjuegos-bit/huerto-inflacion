@@ -30,9 +30,15 @@ const INST = {
   taller: { nombre: 'Calabaza Ahorro', icono: '🎃', costo: 50, vida: 5, cada: 7, recarga: 3, desc: 'Ahorra 25 monedas' },
   torre:  { nombre: 'Mazorca Bonos', icono: '🌽', costo: 100, vida: 5, cada: 1.4, recarga: 3, desc: 'Lanza granos-bono' },
   muro:   { nombre: 'Papa Reserva', icono: '🥔', costo: 50, vida: 18, recarga: 10, desc: 'Aguanta y frena' },
-  ancla:  { nombre: 'Coliflor Ancla', icono: '🥦', costo: 150, vida: 5, cada: 2, recarga: 12, desc: 'Congela precios' }
+  ancla:  { nombre: 'Coliflor Ancla', icono: '🥦', costo: 150, vida: 5, cada: 2, recarga: 12, desc: 'Congela precios' },
+  rabano:    { nombre: 'Rábano Previsión', icono: '🌱', costo: 25, vida: 3, recarga: 8, listo: 9, dano: 14, desc: 'Trampa: tarda 9 s' },
+  zanahoria: { nombre: 'Zanahoria Productividad', icono: '🥕', costo: 75, vida: 5, recarga: 10, desc: 'Acelera a sus vecinas' },
+  lechuga:   { nombre: 'Lechuga Subsidio', icono: '🥬', costo: 75, vida: 6, cada: 3, recarga: 10, cura: 2, gasto: 5, desc: 'Cura, gasta 5' },
+  cebolla:   { nombre: 'Cebolla Tasa', icono: '🧅', costo: 125, vida: 6, recarga: 22, listo: 1.3, dano: 8, desc: 'Estalla y enfría' },
+  tomate:    { nombre: 'Tomate Competencia', icono: '🍅', costo: 200, vida: 5, cada: 2, recarga: 12, desc: 'Dispara a 3 calles' }
 };
-const ORDEN = ['taller', 'torre', 'muro', 'ancla'], CADA = Object.fromEntries(ORDEN.map(k => [k, INST[k].cada]));
+const IMPULSO = 1.4;   /* junto a una Zanahoria, las demás trabajan 40 % más rápido (no se acumula) */
+const ORDEN = ['taller', 'torre', 'muro', 'ancla', 'rabano', 'zanahoria', 'lechuga', 'cebolla', 'tomate'], CADA = Object.fromEntries(ORDEN.map(k => [k, INST[k].cada]));
 /* Monstruos de la inflación: diseños propios (blobs con cuernos de etiqueta de precio) */
 const ALZAS = {
   alza:     { nombre: 'Inflatón', vida: 7, vel: 0.32, color: '#8e5bd6', oscuro: '#5e3596' },
@@ -50,7 +56,7 @@ const st0 = { puestos: [true, true, true, true, true], escobas: [true, true, tru
 let st = st0, portada = true, escalaVida = 1;
 
 /* ══════════ Portada 3D: verduras contra monstruos en el huerto ══════════ */
-const demoInst = [{ tipo: 'ancla', f: 4, c: 1, vida: 5 }, { tipo: 'torre', f: 4, c: 2, vida: 5 }, { tipo: 'taller', f: 3, c: 1, vida: 5 }, { tipo: 'muro', f: 3, c: 3, vida: 18 }, { tipo: 'torre', f: 3, c: 2, vida: 5 }];
+const demoInst = [{ tipo: 'ancla', f: 4, c: 1, vida: 5 }, { tipo: 'torre', f: 4, c: 2, vida: 5 }, { tipo: 'taller', f: 3, c: 1, vida: 5 }, { tipo: 'muro', f: 3, c: 3, vida: 18 }, { tipo: 'torre', f: 3, c: 2, vida: 5 }, { tipo: 'tomate', f: 2, c: 2, vida: 5 }, { tipo: 'zanahoria', f: 2, c: 1, vida: 5 }, { tipo: 'cebolla', f: 2, c: 3, vida: 5 }];
 const demoAlzas = [{ id: 1, tipo: 'veloz', f: 4, x: 5.4 }, { id: 2, tipo: 'blindada', f: 4, x: 6.6 }, { id: 3, tipo: 'alza', f: 3, x: 5.6 }, { id: 4, tipo: 'alza', f: 2, x: 7.0 }].map(a => ({ ...a, vida: 99, lentoT: 0, golpeT: 0 }));
 let demoTiros = [];
 function cuadroPortada(t) {
@@ -90,7 +96,7 @@ const vel = crearVelocidad({ sesion, st, guardar });   /* solo para el ranking, 
 
 /* ══════════ Oleadas ══════════ */
 let alzas = [], tiros = [], porSalir = [], proxId = 1, salidaT = 0, totalOleada = 0, velocidad = 1, sacudir = 0;
-const recargas = { taller: 0, torre: 0, muro: 0, ancla: 0 };
+const recargas = Object.fromEntries(ORDEN.map(k => [k, 0]));
 function armarOleada(n, extra) {
   /* n = 1..N. Más alzas y tipos más duros a medida que avanza la partida */
   const avance = N > 1 ? (n - 1) / (N - 1) : 0;
@@ -125,13 +131,37 @@ function salirAlzas(dt) {
 
 /* ══════════ Simulación ══════════ */
 function instEn(f, c) { return st.inst.find(i => i.f === f && i.c === c); }
+const cerca = (a, b) => Math.abs(a.f - b.f) <= 1 && Math.abs(a.c - b.c) <= 1;
+/* Rábano y Cebolla: golpean una vez y desaparecen */
+function golpear(i, lista, frio) {
+  const d = INST[i.tipo]; st.inst = st.inst.filter(x => x !== i); sacudir = 0.25; sonar.estallar();
+  lista.forEach(a => { a.vida -= d.dano; a.golpeT = 0.12; if (frio) a.lentoT = 5; });
+  if (E3) E3.estallar(i.c + 0.5, i.f, i.tipo);
+}
 function paso(dt) {
   salirAlzas(dt);
+  const zanahorias = st.inst.filter(i => i.tipo === 'zanahoria');
   /* Instituciones */
   st.inst.forEach(i => {
     i.golpeT = Math.max(0, (i.golpeT || 0) - dt);
-    const d = INST[i.tipo]; if (!d.cada) return;
-    i.carga = (i.carga || 0) + dt;
+    const d = INST[i.tipo];
+    if (d.listo) {   /* se arma con el tiempo; la Cebolla estalla sola, el Rábano espera a que lo pisen */
+      i.carga = Math.min(d.listo, (i.carga || 0) + dt);
+      if (i.tipo === 'cebolla' && i.carga >= d.listo) golpear(i, alzas.filter(a => a.vida > 0 && Math.abs(a.f - i.f) <= 1 && Math.abs(a.x - i.c - 0.5) <= 1.6), true);
+      return;
+    }
+    if (!d.cada) return;
+    i.carga = (i.carga || 0) + dt * (zanahorias.some(z => cerca(z, i)) ? IMPULSO : 1);
+    if (i.tipo === 'lechuga') {   /* cada curación sale del presupuesto */
+      if (i.carga < d.cada || st.monedas < d.gasto) return;
+      const h = st.inst.filter(x => x !== i && !INST[x.tipo].listo && cerca(x, i) && x.vida < INST[x.tipo].vida - 0.5).sort((a, b) => a.vida / INST[a.tipo].vida - b.vida / INST[b.tipo].vida)[0]; if (!h) return;
+      i.carga = 0; h.vida = Math.min(INST[h.tipo].vida, h.vida + d.cura); st.monedas -= d.gasto; sonar.curar(); if (E3) { E3.curar(i.c + 0.5, i.f, h.c + 0.5, h.f); E3.texto(i.c + 0.5, i.f, '−' + d.gasto + ' 🪙', 'moneda'); } hud(); return;
+    }
+    if (i.tipo === 'tomate') {
+      const calles = [i.f - 1, i.f, i.f + 1].filter(f => f >= 0 && f < FILAS);
+      if (i.carga >= d.cada && alzas.some(a => calles.includes(a.f) && a.x > i.c + 0.3 && a.x < COLS + 0.3)) { i.carga = 0; calles.forEach(f => tiros.push({ f, x: i.c + 0.75, de: i.f, tomate: true })); sonar.disparo(); }
+      return;
+    }
     if (i.tipo === 'taller') {
       if (i.carga >= d.cada) { i.carga = 0; ganar(25, i.c + 0.5, i.f); }
     } else if (i.carga >= d.cada && alzas.some(a => a.f === i.f && a.x > i.c + 0.3 && a.x < COLS + 0.3)) {
@@ -145,7 +175,7 @@ function paso(dt) {
     if (a) {
       a.vida -= b.ancla ? 1.5 : 1; a.golpeT = 0.08; if (b.ancla) a.lentoT = 3; b.fin = true; sonar.golpe();
       if (!a.mordiendo) a.x = Math.min(COLS + 0.4, a.x + (a.tipo === 'blindada' ? 0.02 : 0.06));   /* retroceso */
-      chispear(a.x - 0.2, a.f, b.ancla ? '#bfe6f5' : '#f5cf3a', 5);
+      chispear(a.x - 0.2, a.f, b.ancla ? '#bfe6f5' : b.tomate ? '#ff6a4a' : '#f5cf3a', 5);
     }
     if (b.x > COLS + 0.6) b.fin = true;
   });
@@ -157,10 +187,11 @@ function paso(dt) {
     a.mordiendo = !!(delante && a.x - (c + 1) < 0.4);
     /* No se apilan: si el monstruo de adelante en la misma calle está muy cerca, espera */
     const tapon = alzas.some(o => o !== a && o.f === a.f && o.x < a.x && a.x - o.x < 0.42 && o.vida > 0);
-    if (a.mordiendo) {   /* choca con una verdura: la muerde */
+    if (a.mordiendo && delante.tipo === 'rabano' && (delante.carga || 0) >= INST.rabano.listo) { golpear(delante, alzas.filter(o => o.f === a.f && o.vida > 0 && Math.abs(o.x - a.x) < 0.6)); a.mordiendo = false; }
+    else if (a.mordiendo) {   /* choca con una verdura: la muerde */
       delante.vida -= dt * (a.tipo === 'blindada' ? 1.4 : 1); delante.golpeT = 0.1;
       if (Math.random() < dt * 4) chispear(c + 0.85, a.f, '#7fbf4a', 2);
-      if (delante.vida <= 0) { st.inst = st.inst.filter(i => i !== delante); avisar('Un monstruo se comió tu ' + INST[delante.tipo].nombre + ' en la calle ' + (a.f + 1) + '.'); }
+      if (delante.vida <= 0 && st.inst.includes(delante)) { st.inst = st.inst.filter(i => i !== delante); avisar('Un monstruo se comió tu ' + INST[delante.tipo].nombre + ' en la calle ' + (a.f + 1) + '.'); }
     } else if (!tapon) a.x -= ALZAS[a.tipo].vel * (a.lentoT > 0 ? 0.5 : 1) * dt;
     if (a.x < -0.15 && st.escobas[a.f] === true) {   /* la escoba de emergencia barre toda la calle */
       st.escobas[a.f] = false; barridas.push({ f: a.f, x: -0.2 }); sonar.barrer(); sacudir = 0.25;
@@ -212,15 +243,15 @@ function finOleada() {
 }
 
 /* ══════════ Preguntas ══════════ */
-const capa = $('mmCapa'), card = $('mmCard'), VERDURAS = ['torre', 'taller', 'ancla'];
-const celebra = crearCelebracion({ figura: () => './juego/podio/' + VERDURAS[respondidas.size % 3] + '.webp' });   /* solo visual: se turnan las verduras */
-VERDURAS.forEach(v => { new Image().src = './juego/podio/' + v + '.webp'; });
+const capa = $('mmCapa'), card = $('mmCard'), VERDURAS = ['torre', 'taller', 'ancla', 'tomate', 'zanahoria', 'lechuga', 'cebolla', 'rabano'];
+const celebra = crearCelebracion({ figura: () => './juego/podio/' + VERDURAS[respondidas.size % VERDURAS.length] + '.webp' });   /* solo visual: se turnan las verduras */
+const alistar = () => { new Image().src = './juego/podio/' + VERDURAS[(respondidas.size + 1) % VERDURAS.length] + '.webp'; };   /* solo la que sigue */
 function abrir(...hijos) { card.textContent = ''; card.append(...hijos); capa.hidden = false; }
 function siguiente() {
   if (cerrada) return;
   const p = sesion.preguntas.find(x => !respondidas.has(x.pos));
   if (!p) return finalizar();
-  st.fase = 'pregunta'; st.qPos = p.pos; guardar(); hud();
+  alistar(); st.fase = 'pregunta'; st.qPos = p.pos; guardar(); hud();
   const ops = el('div', 'mm-ops');
   const botones = p.options.map((o, i) => { const b = el('button', 'mm-op'); b.append(el('b', 'mm-letra', 'ABCD'[i]), el('span', null, ' ' + o)); b.type = 'button'; b.addEventListener('click', () => responder(p, i, botones)); ops.append(b); return b; });
   abrir(vel.reloj(p.pos), el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mm-q', p.q), ops);
@@ -247,7 +278,10 @@ function barra() {
   ORDEN.forEach(k => {
     const d = INST[k], b = el('button', 'mm-carta' + (sel === k ? ' sel' : '') + (st.monedas < d.costo ? ' caro' : '') + (recargas[k] > 0 ? ' recarga' : '')); b.type = 'button';
     b.dataset.tipo = k; b.style.setProperty('--rec', recargas[k] > 0 ? (recargas[k] / d.recarga) : 0);
-    b.append(el('span', 'mm-ic', d.icono), el('b', null, d.nombre), el('small', null, '🪙 ' + d.costo + ' · ' + d.desc), el('i', 'mm-tecla', String(ORDEN.indexOf(k) + 1)));
+    const ic = el('span', 'mm-ic'), im = el('img'); im.src = './juego/iconos/' + k + '.webp'; im.alt = ''; im.decoding = 'sync'; im.onerror = () => { ic.textContent = d.icono; }; ic.append(im); b.title = d.nombre + ' (' + d.costo + '): ' + d.desc; b.setAttribute('aria-label', b.title);
+    ic.dataset.costo = d.costo;
+    const [n1, n2] = d.nombre.split(' ');
+    b.append(ic, el('b', null, n1), el('em', null, n2), el('small', null, '🪙 ' + d.costo + ' · ' + d.desc), el('i', 'mm-tecla', String(ORDEN.indexOf(k) + 1)));
     b.addEventListener('click', () => { sel = k; barra(); });
     bar.append(b);
   });
@@ -285,11 +319,11 @@ function estadoPrevia() {
   if (sel === 'vender') return hay ? { f, c, ok: false, ocupada: true } : null;
   return { f, c, tipo: sel, ocupada: !!hay, ok: !hay && st.monedas >= INST[sel].costo && !(recargas[sel] > 0) };
 }
-/* Atajos de teclado: 1–4 verduras, 5 cosechar, Espacio pausa, V velocidad */
+/* Atajos de teclado: 1–9 verduras, 0 cosechar, Espacio pausa, V velocidad */
 addEventListener('keydown', e => {
   if (cerrada || portada || terminado || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
-  if (e.key >= '1' && e.key <= '4') { sel = ORDEN[+e.key - 1]; barra(); }
-  else if (e.key === '5') { sel = 'vender'; barra(); }
+  if (e.key >= '1' && e.key <= '9') { sel = ORDEN[+e.key - 1]; barra(); }
+  else if (e.key === '0') { sel = 'vender'; barra(); }
   else if (e.code === 'Space') { e.preventDefault(); $('mmPausa').click(); }
   else if (e.key === 'v' || e.key === 'V') $('mmRapido').click();
 });

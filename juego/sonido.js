@@ -20,6 +20,8 @@ function tono(f, dur, { tipo = 'sine', vol = 0.15, a = 0, fin = null } = {}) {
 export const sonar = {
   poner() { tono(260, 0.1, { tipo: 'triangle', vol: 0.18, fin: 180 }); },
   disparo() { tono(720, 0.05, { tipo: 'square', vol: 0.03, fin: 520 }); },
+  estallar() { tono(140, 0.3, { tipo: 'sawtooth', vol: 0.1, fin: 50 }); tono(620, 0.18, { tipo: 'triangle', vol: 0.09, a: 0.02, fin: 160 }); },
+  curar() { tono(660, 0.1, { tipo: 'sine', vol: 0.06 }); tono(880, 0.12, { tipo: 'sine', vol: 0.06, a: 0.08 }); },
   golpe() { tono(180, 0.06, { tipo: 'triangle', vol: 0.06 }); },
   detenida() { tono(520, 0.08, { tipo: 'triangle', vol: 0.1 }); tono(780, 0.1, { tipo: 'triangle', vol: 0.08, a: 0.06 }); },
   moneda() { tono(990, 0.06, { tipo: 'square', vol: 0.04 }); tono(1320, 0.08, { tipo: 'square', vol: 0.04, a: 0.05 }); },
