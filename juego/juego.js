@@ -15,6 +15,7 @@ import { podioEnJuego } from '../base/podio.js';
 import { dormirOculto } from '../base/pulso.js';
 import { entrarSala, salidaComun, avisoCerrada } from '../base/sala.js';
 import { avisoTiempo } from '../base/candado.js';
+import { avisoPlazo } from '../base/tareas.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
@@ -73,7 +74,7 @@ const sesion = await iniciarEvaluacion({
   alCerrarDocente: () => { pausado = false; ultimo = performance.now(); }
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
-const sala = await entrarSala({ sesion });
+const sala = sesion.tarea ? null : await entrarSala({ sesion });
 if (sala && sala.salida) await salidaComun(sala, x => (x === 'ya' ? sonar.oleada : sonar.moneda)());
 portada = false;
 $('portada').hidden = true; $('mmComoCapa').hidden = true;
@@ -232,7 +233,7 @@ function responder(p, i, botones) {
   (r.ok ? sonar.acierto : sonar.fallo)();
   botones.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
   r.ok ? celebra.acertar(botones[i], card) : celebra.fallar(botones[i], botones[r.correctaIdx]);
-  card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Recibes 150 monedas para invertir.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '. Recibes solo 50 monedas y llegan 2 monstruos más.'));
+  card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Recibes 150 monedas para invertir.' : (r.oculta ? 'No era esa. Verás la correcta cuando se cierre la tarea.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.') + ' Recibes solo 50 monedas y llegan 2 monstruos más.'));
   if (r.explicacion) card.append(el('p', 'mm-exp', r.explicacion.replace(/\*\*/g, '')));
   const fila = el('div', 'ev-row'), b = el('button', 'ev-btn verde', 'A DEFENDER ▸'); b.type = 'button';
   b.addEventListener('click', () => { capa.hidden = true; celebra.limpiar(); empezarOleada(); }); fila.append(b); card.append(fila);
@@ -323,7 +324,7 @@ function cerrarPartida(porHora) {
   capa.hidden = true;
   if (respondidas.size >= N) { finalizar(); return; }
   vel.interrumpir(); guardar(); cerrada = true; corriendo = false;
-  if (porHora) avisoTiempo(respondidas.size, N); else { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); }
+  if (porHora && sesion.tarea) avisoPlazo(respondidas.size, N); else if (porHora) avisoTiempo(respondidas.size, N); else { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); }
 }
 function iniciarSala() {
   sesion.alCerrarse(() => cerrarPartida(true));
