@@ -221,7 +221,7 @@ function siguiente() {
   if (!p) return finalizar();
   st.fase = 'pregunta'; st.qPos = p.pos; guardar(); hud();
   const ops = el('div', 'mm-ops');
-  const botones = p.options.map((o, i) => { const b = el('button', 'mm-op', 'ABCD'[i] + '.  ' + o); b.type = 'button'; b.addEventListener('click', () => responder(p, i, botones)); ops.append(b); return b; });
+  const botones = p.options.map((o, i) => { const b = el('button', 'mm-op'); b.append(el('b', 'mm-letra', 'ABCD'[i]), el('span', null, ' ' + o)); b.type = 'button'; b.addEventListener('click', () => responder(p, i, botones)); ops.append(b); return b; });
   abrir(vel.reloj(p.pos), el('h2', null, 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mm-q', p.q), ops);
 }
 function responder(p, i, botones) {
