@@ -11,6 +11,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
 import { crearMovimiento } from './movimiento.js';
+import { crearEfk } from './efk.js';
 import { crearAmbiente } from './ambiente.js';
 import { cargar, hay, modelo, MAT } from './modelos3d.js';
 
@@ -434,11 +435,13 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       o.d.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%)'; o.d.style.opacity = String(1 - o.t / 1.1);
       if (o.t > 1.1) { o.d.remove(); textos.splice(k, 1); }
     }
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); movi.encima(dt);
   }
 
   /* Golpe único del Rábano (chispas) y de la Cebolla (frío en 3 calles); curación de la Lechuga */
-  function estallar(x, f, tipo) { const z = f + 0.5, fx = movi.fx, c = tipo === 'cebolla'; fx.fogonazo(x, 0.5, z, c ? '#e6b8ff' : '#ffd0de', c ? 2.4 : 1.4); fx.estallido(x, 0.45, z, c ? '#c98cff' : '#ff5a8a', c ? 34 : 22, c ? 1.3 : 1, { color2: c ? '#bfeaff' : '#fff0a8', tam: 0.26 }); fx.onda(x, 0.14, z, c ? '#bfeaff' : '#ff8ab0', { radio: c ? 3.4 : 1.6, vida: 0.6 }); chispear(x, f, c ? '#d9b3ff' : '#8a5a32', 14, 1.4); }
-  function curar(x, f, x2, f2) { const fx = movi.fx; for (let k = 0; k < 7; k++) { const p = k / 6; fx.luz(x + (x2 - x) * p, 0.6 + Math.sin(p * Math.PI) * 0.35, f + 0.5 + (f2 - f) * p, k % 2 ? '#9dff8a' : '#ff9ab0', { vy: 0.5, tam: 0.2, vida: 0.5 + p * 0.25 }); } fx.onda(x2, 0.14, f2 + 0.5, '#9dff8a', { radio: 0.9, vida: 0.5 }); }
-  return { estallar, curar, render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
+  function estallar(x, f, tipo) { const z = f + 0.5, fx = movi.fx, c = tipo === 'cebolla'; if (movi.ef(c ? 'cebolla' : 'rabano', x, 0.4, z, c ? 0.44 : 0.5)) return; fx.fogonazo(x, 0.5, z, c ? '#e6b8ff' : '#ffd0de', c ? 2.4 : 1.4); fx.estallido(x, 0.45, z, c ? '#c98cff' : '#ff5a8a', c ? 34 : 22, c ? 1.3 : 1, { color2: c ? '#bfeaff' : '#fff0a8', tam: 0.26 }); fx.onda(x, 0.14, z, c ? '#bfeaff' : '#ff8ab0', { radio: c ? 3.4 : 1.6, vida: 0.6 }); chispear(x, f, c ? '#d9b3ff' : '#8a5a32', 14, 1.4); }
+  function curar(x, f, x2, f2) { const fx = movi.fx; for (let k = 0; k < 7; k++) { const p = k / 6; fx.luz(x + (x2 - x) * p, 0.6 + Math.sin(p * Math.PI) * 0.35, f + 0.5 + (f2 - f) * p, k % 2 ? '#9dff8a' : '#ff9ab0', { vy: 0.5, tam: 0.2, vida: 0.5 + p * 0.25 }); } if (!movi.ef('cura', x2, 0.3, f2 + 0.6, 0.5)) fx.onda(x2, 0.14, f2 + 0.5, '#9dff8a', { radio: 0.9, vida: 0.5 }); }
+  /* quieto(): cuándo se puede arrancar sin que se note */
+  async function conEfk(quieto) { while (!listo) await new Promise(r => setTimeout(r, 300)); movi.ponEfk(await crearEfk({ renderer, camera, quieto: () => modoPortada || quieto(), activo: () => movi.fx.potencia > 0.5, nombres: ['tiro_sol', 'golpe_sol', 'planta', 'vence', 'cosecha', 'tiro_frio', 'golpe_frio', 'tiro_tomate', 'rabano', 'cebolla', 'cura', 'barre'] })); return !!movi.efk; }
+  return { conEfk, estallar, curar, render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }

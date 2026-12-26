@@ -51,6 +51,7 @@ const DIF = { suave: { vida: 0.8, extra: 0 }, normal: { vida: 1, extra: 1 }, dif
 const canvas = $('mmEscena');
 const E3 = crearEscena(canvas, { FILAS, COLS });
 if (!E3) document.body.insertAdjacentHTML('afterbegin', '<p class="mm-sin3d">Este equipo no puede mostrar gráficos 3D (WebGL). Prueba con otro navegador o computador.</p>');
+if (E3) setTimeout(() => E3.conEfk(() => !document.getElementById('mmCapa').hidden), 1500);   /* efectos de Effekseer, en segundo plano */
 let barridas = [];
 const st0 = { puestos: [true, true, true, true, true], escobas: [true, true, true, true, true] };
 let st = st0, portada = true, escalaVida = 1;
