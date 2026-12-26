@@ -14,6 +14,8 @@ body.en-final #mmEscena { display: none; }
 .mm-portada .ev-start { background: rgba(255,255,255,.93); }
 .mm-portada .ev-title { display: none; }
 .mm-portada-row { display: flex; gap: 10px; }
+@media (min-width: 900px) and (min-aspect-ratio: 23/20) { .mm-portada { width: 30vw; min-width: 372px; margin-left: 2.5vw; } .mm-logo { font-size: clamp(38px, min(5.2vw, 10vh), 92px); } }
+@media (prefers-reduced-motion: no-preference) { .mm-logo span:first-child { animation: mmLate 3.4s ease-in-out infinite; } .mm-logo span:last-child { animation: mmFlota 3.4s ease-in-out .5s infinite; } @keyframes mmLate { 50% { transform: rotate(1deg) scale(1.03); } } @keyframes mmFlota { 50% { transform: translateY(-5px); } } }
 .mm-pie { margin: 0; font: 800 12px var(--ev-fuente); letter-spacing: 2px; color: #5a3f22; background: rgba(255,248,234,.85); padding: 4px 12px; border-radius: 12px; }
 .mm-como { width: min(560px, 94vw); text-align: left; }
 .mm-como ol { padding-left: 20px; } .mm-como li { margin: 6px 0; }
@@ -117,3 +119,5 @@ body.en-final #mmEscena { display: none; }
 /* Donde no cabe la descripción, el precio va sobre el dibujo */
 .mm-carta .mm-ic { position: relative; }
 @media (max-width: 600px), (max-height: 480px) { .mm-carta .mm-ic[data-costo]::after { content: attr(data-costo); position: absolute; right: -14px; top: 0; padding: 2px 4px; border-radius: 7px; background: #ffd23f; color: #5a3a08; font: 800 10px/1 var(--ev-fuente); } }
+
+@media (max-width: 620px) and (orientation: portrait) { .mm-portada { justify-content: flex-start; padding-top: 3.5vh; gap: 6px; } .mm-pie { display: none; } }

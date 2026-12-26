@@ -58,13 +58,13 @@ let st = st0, portada = true, escalaVida = 1;
 
 /* ══════════ Portada 3D: verduras contra monstruos en el huerto ══════════ */
 const demoInst = [{ tipo: 'ancla', f: 4, c: 1, vida: 5 }, { tipo: 'torre', f: 4, c: 2, vida: 5 }, { tipo: 'taller', f: 3, c: 1, vida: 5 }, { tipo: 'muro', f: 3, c: 3, vida: 18 }, { tipo: 'torre', f: 3, c: 2, vida: 5 }, { tipo: 'tomate', f: 2, c: 2, vida: 5 }, { tipo: 'zanahoria', f: 2, c: 1, vida: 5 }, { tipo: 'cebolla', f: 2, c: 3, vida: 5 }];
-const demoAlzas = [{ id: 1, tipo: 'veloz', f: 4, x: 5.4 }, { id: 2, tipo: 'blindada', f: 4, x: 6.6 }, { id: 3, tipo: 'alza', f: 3, x: 5.6 }, { id: 4, tipo: 'alza', f: 2, x: 7.0 }].map(a => ({ ...a, vida: 99, lentoT: 0, golpeT: 0 }));
+const demoAlzas = [{ id: 1, tipo: 'veloz', f: 4, x: 5.7 }, { id: 2, tipo: 'blindada', f: 4, x: 6.9 }, { id: 3, tipo: 'alza', f: 3, x: 6.2 }, { id: 4, tipo: 'alza', f: 2, x: 7.4 }].map(a => ({ ...a, vida: 99, lentoT: 0, golpeT: 0 }));
 let demoTiros = [];
 function cuadroPortada(t) {
   if (!portada || !E3) return;
   demoAlzas.forEach((a, k) => { a.x = (a.base ?? (a.base = a.x)) + Math.sin(t / 1400 + k) * 0.25; a.mordiendo = Math.sin(t / 900 + k) > 0.7; });
   if (!demoTiros.length || demoTiros[demoTiros.length - 1].x > 3.8) demoTiros.push({ f: 4, x: 2.8 });
-  demoTiros.forEach(b => { b.x += 0.045; }); demoTiros = demoTiros.filter(b => b.x < 5.2);
+  demoTiros.forEach(b => { b.x += 0.045; }); demoTiros = demoTiros.filter(b => b.x < 5.5);
   E3.render({ portada: true, puestos: st0.puestos, escobas: st0.escobas, inst: demoInst, alzas: demoAlzas, tiros: demoTiros }, t);
   requestAnimationFrame(cuadroPortada);
 }

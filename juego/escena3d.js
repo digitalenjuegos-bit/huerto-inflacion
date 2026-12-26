@@ -9,6 +9,8 @@
    Coordenadas: cada casilla mide 1. Columna c → x = c + 0.5; calle f → z = f + 0.5.
    Los monstruos usan x continua (0 = borde de los puestos, 9.4 = entrada).
    ══════════════════════════════════════════════════════════════════════════ */
+import { crearCielo } from './cielo-portada.js';
+import { crearGlobos } from './globos.js';
 import * as THREE from 'three';
 import { crearMovimiento } from './movimiento.js';
 import { crearEfk } from './efk.js';
@@ -34,7 +36,6 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   const cieloJuego = texturaCielo([[0, '#6fa8e0'], [0.6, '#ffd2a0'], [1, '#ffe7c4']]);
-  const cieloPortada = texturaCielo([[0, '#2e2160'], [0.45, '#8a5ab8'], [0.8, '#ff9f73'], [1, '#ffd6a8']]);
   scene.background = cieloJuego;
   scene.fog = new THREE.Fog('#ffd9b0', 22, 48);
 
@@ -301,14 +302,16 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   const objetivo = new THREE.Vector3();
   function ubicarCamara(t) {
     const asp = camera.aspect;
+    if (!modoPortada && camera.view && camera.view.enabled) camera.clearViewOffset();
     if (modoPortada) {
-      const giro = Math.sin(t / 6000) * 0.6;
+      const ancha = asp > 1.15 && innerWidth >= 900, giro = Math.sin(t / 6000) * 0.6;
       /* Cámara baja y cerca, mirando un poco hacia arriba: los personajes quedan grandes en la franja de abajo */
       /* Que entren ~7 casillas a lo ancho, sea cual sea la forma de la pantalla */
-      const hfov = 62 * Math.PI / 180, vfov = 2 * Math.atan(Math.tan(hfov / 2) / asp) * 180 / Math.PI;
-      camera.fov = Math.max(40, Math.min(85, vfov));
+      const hfov = (ancha ? 74 : 62) * Math.PI / 180, vfov = 2 * Math.atan(Math.tan(hfov / 2) / asp) * 180 / Math.PI;
+      camera.fov = Math.max(ancha ? 36 : 40, Math.min(85, vfov));
       camera.position.set(4.3 + giro * 0.8, 1.1, 10);
-      objetivo.set(4.3, 1.1 + Math.tan(camera.fov * Math.PI / 360) * 5.5 * 0.72, 4);
+      objetivo.set(4.3, 1.1 + Math.tan(camera.fov * Math.PI / 360) * 5.5 * (ancha ? 0.42 : 0.6), 4);
+      if (ancha) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.135, 0, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();   /* el menú va a la izquierda y no tapa la batalla */
     } else {
       /* En pantallas angostas la cámara se aleja para que entren las 9 columnas */
       /* Distancia calculada para que entren los puestos y las 9 columnas (de x = -1.4 a 9.8) */
@@ -346,9 +349,17 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   const ambiente = crearAmbiente({ scene, renderer, hemi, sol, faroles: lucesFarol, ventana: luzVentana });   /* tarde, faroles, hojas y aves: solo se ve */
   const movi = crearMovimiento(scene, renderer, camera);   /* efectos de movimiento: solo dibujan */
   let tAnterior = performance.now();
+  /* Portada: cielo, globos de precios y fuegos artificiales. Se quita al empezar a jugar */
+  let fiesta = null, fuegoT = 1.2, fuegoN = 0; const FUEGOS = [[0.2, 8.4], [9.4, 7.6], [5.2, 9.6], [12.4, 9], [2.6, 9.9], [7.6, 8.8]], quietos = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function adornar(si, t, dt) {
+    if (!si) { if (fiesta) { fiesta.cielo.quitar(); fiesta.globos.quitar(); fiesta = null; if (movi.efk) movi.efk.limpiar(); } return; }
+    if (!fiesta) fiesta = { cielo: crearCielo(scene), globos: crearGlobos(scene, [{ x: -1.2, y: 6.6, z: -7, tam: 1.05, colores: ['#f2574a', '#fff3df'], letra: '%' }, { x: 9.8, y: 6.4, z: -6, tam: 1.25, colores: ['#7b4fd0', '#ffd23f'], letra: '$' }, { x: 5.6, y: 8.2, z: -10, tam: 0.95, colores: ['#2fa86a', '#fff3df'], letra: '%' }, { x: 14, y: 8.8, z: -11, tam: 1, colores: ['#2f8fd8', '#ffd9a0'], letra: '$' }]) };
+    const s = quietos ? 0 : t / 1000; fiesta.cielo.mover(s, camera.aspect); fiesta.globos.mover(s, camera);
+    if (!quietos && movi.efk && !document.hidden && (fuegoT -= dt) < 0) { fuegoT = 1.1 + Math.random() * 0.9; const [x, y] = FUEGOS[fuegoN % FUEGOS.length]; movi.efk.lanza(['fuego_oro', 'fuego_rosa', 'fuego_verde'][fuegoN++ % 3], x + Math.random() - 0.5, y + Math.random() - 0.5, -9, { esc: 1.25 }); }
+  }
   function render(e, t) {
     const dt = Math.min(0.05, (t - tAnterior) / 1000); tAnterior = t;
-    modoPortada = !!e.portada; scene.background = modoPortada ? cieloPortada : cieloJuego;
+    modoPortada = !!e.portada; scene.background = modoPortada ? null : cieloJuego; adornar(modoPortada, t, dt);
     sacudir = e.sacudir || 0;
     if (!listo) { ubicarCamara(t); fijo.visible = false; renderer.render(scene, camera); return; }
     fijo.visible = true;
@@ -442,6 +453,6 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   function estallar(x, f, tipo) { const z = f + 0.5, fx = movi.fx, c = tipo === 'cebolla'; if (movi.ef(c ? 'cebolla' : 'rabano', x, 0.4, z, c ? 0.44 : 0.5)) return; fx.fogonazo(x, 0.5, z, c ? '#e6b8ff' : '#ffd0de', c ? 2.4 : 1.4); fx.estallido(x, 0.45, z, c ? '#c98cff' : '#ff5a8a', c ? 34 : 22, c ? 1.3 : 1, { color2: c ? '#bfeaff' : '#fff0a8', tam: 0.26 }); fx.onda(x, 0.14, z, c ? '#bfeaff' : '#ff8ab0', { radio: c ? 3.4 : 1.6, vida: 0.6 }); chispear(x, f, c ? '#d9b3ff' : '#8a5a32', 14, 1.4); }
   function curar(x, f, x2, f2) { const fx = movi.fx; for (let k = 0; k < 7; k++) { const p = k / 6; fx.luz(x + (x2 - x) * p, 0.6 + Math.sin(p * Math.PI) * 0.35, f + 0.5 + (f2 - f) * p, k % 2 ? '#9dff8a' : '#ff9ab0', { vy: 0.5, tam: 0.2, vida: 0.5 + p * 0.25 }); } if (!movi.ef('cura', x2, 0.3, f2 + 0.6, 0.5)) fx.onda(x2, 0.14, f2 + 0.5, '#9dff8a', { radio: 0.9, vida: 0.5 }); }
   /* quieto(): cuándo se puede arrancar sin que se note */
-  async function conEfk(quieto) { while (!listo) await new Promise(r => setTimeout(r, 300)); movi.ponEfk(await crearEfk({ renderer, camera, quieto: () => modoPortada || quieto(), activo: () => movi.fx.potencia > 0.5, nombres: ['tiro_sol', 'golpe_sol', 'planta', 'vence', 'cosecha', 'tiro_frio', 'golpe_frio', 'tiro_tomate', 'rabano', 'cebolla', 'cura', 'barre'] })); return !!movi.efk; }
+  async function conEfk(quieto) { while (!listo) await new Promise(r => setTimeout(r, 300)); movi.ponEfk(await crearEfk({ renderer, camera, quieto: () => modoPortada || quieto(), activo: () => movi.fx.potencia > 0.5, nombres: ['tiro_sol', 'golpe_sol', 'planta', 'vence', 'cosecha', 'tiro_frio', 'golpe_frio', 'tiro_tomate', 'rabano', 'cebolla', 'cura', 'barre', 'fuego_oro', 'fuego_verde', 'fuego_rosa'] })); return !!movi.efk; }
   return { conEfk, estallar, curar, render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }
