@@ -121,3 +121,21 @@ body.en-final #mmEscena { display: none; }
 @media (max-width: 600px), (max-height: 480px) { .mm-carta .mm-ic[data-costo]::after { content: attr(data-costo); position: absolute; right: -14px; top: 0; padding: 2px 4px; border-radius: 7px; background: #ffd23f; color: #5a3a08; font: 800 10px/1 var(--ev-fuente); } }
 
 @media (max-width: 620px) and (orientation: portrait) { .mm-portada { justify-content: flex-start; padding-top: 3.5vh; gap: 6px; } .mm-pie { display: none; } }
+
+/* ── Portada: tarjeta y botones con relieve; en celular horizontal todo cabe en la pantalla ── */
+.mm-portada .ev-start { background: #fffaf0; border: 4px solid #3b2360; border-radius: 20px; box-shadow: 0 7px 0 #25133f, 0 20px 34px rgba(12,20,46,.35); }
+.mm-portada .ev-start .ev-sub { margin: 0; color: #3b2360; font-weight: 800; font-size: 16px; text-align: center; }
+.mm-portada #ev-start { border-radius: 14px; padding: 15px; font-size: 20px; letter-spacing: 1px; background: #3f9a2f; box-shadow: 0 6px 0 #286b1c; position: relative; overflow: hidden; } .mm-portada #ev-start:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 0 #286b1c; } .mm-portada #ev-start:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 #286b1c; }
+.mm-portada #ev-start:not(:disabled)::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: -30%; width: 18%; background: rgba(255,255,255,.45); transform: skewX(-20deg); animation: po-brillo 3.6s 1.2s infinite; } @keyframes po-brillo { 0% { left: -30%; } 28%, 100% { left: 130%; } }
+.mm-portada #ev-start:disabled { opacity: 1; background: #d9d3c4; color: #746d5e; box-shadow: 0 6px 0 #b9b19d; }
+.mm-portada .ev-start .ev-msg:not(:empty) { background: #ffefc9; border: 2px solid #f2b51c; color: #5a3b00; border-radius: 12px; font-weight: 600; }
+.mm-portada #mmComo { border: 3px solid #fff; border-radius: 14px; padding: 10px 22px; background: rgba(20,28,62,.78); color: #fff; font: 800 15px var(--ev-fuente); letter-spacing: .5px; } .mm-portada #mmComo::before { content: '?'; display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 9px; border-radius: 50%; background: #ffd23c; color: #1b2540; font-weight: 900; }
+@media (max-height: 460px) and (orientation: landscape) {
+  .mm-portada { width: 43vw; min-width: 0; margin: 0 0 0 3vw; padding: 6px 0; min-height: 100vh; gap: 6px; justify-content: center; align-items: center; box-sizing: border-box; }
+  .mm-logo { font-size: clamp(22px, 9.5vh, 38px); margin: 0; } .mm-lema, .mm-pie { display: none; }
+  .mm-portada .ev-start { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: none; margin: 0; padding: 9px 13px; gap: 6px; border-width: 3px; } .mm-portada .ev-start > * { grid-column: 1 / -1; min-width: 0; } .mm-portada .ev-start > label { grid-column: auto; } .mm-portada #ev-courseWrap[hidden] ~ label { grid-column: 1 / -1; } .mm-portada .ev-start select { width: 100%; min-width: 0; }
+  .mm-portada #ev-start { padding: 8px; font-size: 16px; } .mm-portada #mmComo { padding: 5px 14px; font-size: 12px; margin: 0; }  }
+@media (prefers-reduced-motion: reduce) { .mm-portada #ev-start::after { animation: none !important; } }
+/* el logo morado se perdía en el cielo morado */
+.mm-portada .mm-logo span:last-child { color: #ffd84a; text-shadow: 0 3px 0 #e08a1c, 0 6px 0 #8a3d0c, 0 10px 14px rgba(0,0,0,.35); }
+@media (min-width: 900px) and (max-height: 820px) and (min-height: 461px) { .mm-portada .ev-start { margin-top: 6px; margin-bottom: 8px; } .mm-pie { display: none; } }

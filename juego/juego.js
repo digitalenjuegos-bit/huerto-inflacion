@@ -57,15 +57,23 @@ const st0 = { puestos: [true, true, true, true, true], escobas: [true, true, tru
 let st = st0, portada = true, escalaVida = 1;
 
 /* ══════════ Portada 3D: verduras contra monstruos en el huerto ══════════ */
-const demoInst = [{ tipo: 'ancla', f: 4, c: 1, vida: 5 }, { tipo: 'torre', f: 4, c: 2, vida: 5 }, { tipo: 'taller', f: 3, c: 1, vida: 5 }, { tipo: 'muro', f: 3, c: 3, vida: 18 }, { tipo: 'torre', f: 3, c: 2, vida: 5 }, { tipo: 'tomate', f: 2, c: 2, vida: 5 }, { tipo: 'zanahoria', f: 2, c: 1, vida: 5 }, { tipo: 'cebolla', f: 2, c: 3, vida: 5 }];
-const demoAlzas = [{ id: 1, tipo: 'veloz', f: 4, x: 5.7 }, { id: 2, tipo: 'blindada', f: 4, x: 6.9 }, { id: 3, tipo: 'alza', f: 3, x: 6.2 }, { id: 4, tipo: 'alza', f: 2, x: 7.4 }].map(a => ({ ...a, vida: 99, lentoT: 0, golpeT: 0 }));
-let demoTiros = [];
+/* Una batalla corta que se repite cada 12 s: los monstruos entran, avanzan y muerden; las verduras cargan, disparan y los echan de un estallido */
+const demoInst = [{ tipo: 'ancla', f: 4, c: 2, vida: 5 }, { tipo: 'torre', f: 4, c: 3, vida: 5 }, { tipo: 'cebolla', f: 3, c: 4, vida: 5 }, { tipo: 'muro', f: 3, c: 3, vida: 18 }, { tipo: 'taller', f: 3, c: 2, vida: 5 }, { tipo: 'tomate', f: 2, c: 3, vida: 5 }, { tipo: 'zanahoria', f: 2, c: 2, vida: 5 }].map(i => ({ ...i, carga: 0, golpeT: 0 }));
+const demoAlzas = [{ id: 1, tipo: 'veloz', f: 4, x: 5.15 }, { id: 2, tipo: 'blindada', f: 4, x: 6.35 }, { id: 3, tipo: 'alza', f: 3, x: 5.9 }, { id: 4, tipo: 'alza', f: 2, x: 6.6 }].map(a => ({ ...a, base: a.x, vida: 99, lentoT: 0, golpeT: 0, tope: 0 })), demoQuieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEMO_TIROS = [['torre', 2.2], ['ancla', 2.9], ['tomate', 3.3], ['torre', 3.9], ['torre', 4.9], ['tomate', 5.4], ['ancla', 5.8], ['torre', 6.4], ['torre', 7.2], ['tomate', 7.6]], DEMO_CADA = { torre: 1.4, ancla: 1.6, tomate: 1.6 };
+let demoTiros = [], demoT0 = 0, demoAntes = 0, demoC = 0;
 function cuadroPortada(t) {
   if (!portada || !E3) return;
-  demoAlzas.forEach((a, k) => { a.x = (a.base ?? (a.base = a.x)) + Math.sin(t / 1400 + k) * 0.25; a.mordiendo = Math.sin(t / 900 + k) > 0.7; });
-  if (!demoTiros.length || demoTiros[demoTiros.length - 1].x > 3.8) demoTiros.push({ f: 4, x: 2.8 });
-  demoTiros.forEach(b => { b.x += 0.045; }); demoTiros = demoTiros.filter(b => b.x < 5.5);
-  E3.render({ portada: true, puestos: st0.puestos, escobas: st0.escobas, inst: demoInst, alzas: demoAlzas, tiros: demoTiros }, t);
+  if (!demoT0) { demoT0 = t; demoAntes = t; } const dt = Math.min(0.05, (t - demoAntes) / 1000), c = demoQuieto ? 3 : ((t - demoT0) / 1000) % 12, s = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, llega = u => demoC < u && c >= u && c - u < 1; demoAntes = t;
+  demoAlzas.forEach((a, k) => {
+    const entra = s((c - k * 0.28) / 1.5), sale = s((c - 9.05) / 0.55), avanza = s((c - 2) / 5.5) * 0.55; a.tope = Math.max(0, a.tope - dt * 0.5); a.golpeT = Math.max(0, a.golpeT - dt);
+    a.x = a.base + (1 - entra) * 4.6 - avanza + a.tope + sale * 5.4 + (demoQuieto ? 0 : Math.sin(t / 330 + k * 2) * 0.05); a.mordiendo = c > 6.2 - k * 0.7 && c < 8.6; if (llega(8.95)) a.golpeT = 0.3; });
+  demoInst.forEach(i => { i.golpeT = i.f === 4 && i.c === 3 && c > 6.8 && c < 8.4 && Math.sin(t / 110) > 0.6 ? 0.1 : 0;
+    const prox = DEMO_TIROS.find(q => q[0] === i.tipo && q[1] > c); i.carga = i.tipo === 'cebolla' ? s((c - 7.2) / 1.7) * 1.3 * (c < 8.95 ? 1 : 0) : prox && DEMO_CADA[i.tipo] ? Math.max(0, DEMO_CADA[i.tipo] - (prox[1] - c)) : 0; });
+  if (!demoQuieto) DEMO_TIROS.forEach(([q, u]) => { if (!llega(u)) return; const i = demoInst.find(v => v.tipo === q); demoTiros.push({ f: i.f, x: i.c + 0.85, ancla: q === 'ancla', tomate: q === 'tomate' }); });
+  if (llega(8.95)) { E3.chispear(4.6, 3, '#ffd84a', 34, 2.4, 0.6); E3.chispear(4.8, 4, '#ff9a4a', 22, 2, 0.5); }
+  demoTiros.forEach(b => { b.x += dt * 4.6; const a = demoAlzas.find(m => m.f === b.f && b.x > m.x - 0.35 && b.x < m.x + 0.5); if (a) { a.golpeT = 0.12; a.tope = Math.min(0.5, a.tope + 0.16); if (b.ancla) a.lentoT = 1; b.fin = true; } }); demoAlzas.forEach(a => { a.lentoT = Math.max(0, a.lentoT - dt); }); demoTiros = demoTiros.filter(b => !b.fin && b.x < 9);
+  demoC = c; E3.render({ portada: true, puestos: st0.puestos, escobas: st0.escobas, inst: demoInst, alzas: demoAlzas, tiros: demoTiros, cada: DEMO_CADA, sacudir: c > 8.95 && c < 9.2 && !demoQuieto ? 0.12 : 0 }, t);
   requestAnimationFrame(cuadroPortada);
 }
 requestAnimationFrame(cuadroPortada);

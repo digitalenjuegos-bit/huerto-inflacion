@@ -304,14 +304,14 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     const asp = camera.aspect;
     if (!modoPortada && camera.view && camera.view.enabled) camera.clearViewOffset();
     if (modoPortada) {
-      const ancha = asp > 1.15 && innerWidth >= 900, giro = Math.sin(t / 6000) * 0.6;
+      const ancha = asp > 1.15, giro = Math.sin(t / 6000) * 0.6;
       /* Cámara baja y cerca, mirando un poco hacia arriba: los personajes quedan grandes en la franja de abajo */
       /* Que entren ~7 casillas a lo ancho, sea cual sea la forma de la pantalla */
-      const hfov = (ancha ? 74 : 62) * Math.PI / 180, vfov = 2 * Math.atan(Math.tan(hfov / 2) / asp) * 180 / Math.PI;
-      camera.fov = Math.max(ancha ? 36 : 40, Math.min(85, vfov));
-      camera.position.set(4.3 + giro * 0.8, 1.1, 10);
-      objetivo.set(4.3, 1.1 + Math.tan(camera.fov * Math.PI / 360) * 5.5 * (ancha ? 0.42 : 0.6), 4);
-      if (ancha) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.135, 0, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();   /* el menú va a la izquierda y no tapa la batalla */
+      const hfov = (ancha ? 58 : 50) * Math.PI / 180, vfov = 2 * Math.atan(Math.tan(hfov / 2) / asp) * 180 / Math.PI;
+      camera.fov = Math.max(ancha ? 33 : 40, Math.min(85, vfov));
+      camera.position.set((ancha ? 4.75 : 4.5) + giro * 0.6, 1.15, 10);
+      objetivo.set(ancha ? 4.75 : 4.5, 1.1 + Math.tan(camera.fov * Math.PI / 360) * 5.5 * (ancha ? 0.42 : 0.6), 4);
+      if (ancha) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.19, 0, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();   /* el menú va a la izquierda y no tapa la batalla */
     } else {
       /* En pantallas angostas la cámara se aleja para que entren las 9 columnas */
       /* Distancia calculada para que entren los puestos y las 9 columnas (de x = -1.4 a 9.8) */
