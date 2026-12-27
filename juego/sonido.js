@@ -3,13 +3,13 @@ import { LS } from '../base/config.js';
 
 let ctx = null, mudo = localStorage.getItem(LS + 'mudo') === '1';
 function ac() {
-  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); ctx.addEventListener('statechange', () => { if (ctx.state === 'running') listosM.forEach(f => f()); }); }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
 addEventListener('pointerdown', () => ac(), { once: true, capture: true });
 export const estaMudo = () => mudo;
-export function alternarMudo() { mudo = !mudo; localStorage.setItem(LS + 'mudo', mudo ? '1' : '0'); return mudo; }
+export function alternarMudo() { mudo = !mudo; if (saleM) saleM.gain.value = mudo ? 0 : 1; localStorage.setItem(LS + 'mudo', mudo ? '1' : '0'); return mudo; }
 function tono(f, dur, { tipo = 'sine', vol = 0.15, a = 0, fin = null } = {}) {
   const c = ac(); if (!c || mudo) return;
   const t = c.currentTime + a, o = c.createOscillator(), g = c.createGain();
@@ -32,3 +32,8 @@ export const sonar = {
   barrer() { tono(900, 0.35, { tipo: 'sawtooth', vol: 0.05, fin: 200 }); tono(500, 0.3, { tipo: 'triangle', vol: 0.08, a: 0.05, fin: 1000 }); },
   nada() { tono(150, 0.12, { tipo: 'sawtooth', vol: 0.05 }); }
 };
+
+/* Salida para la música de la sala (musica.js): respeta el botón de sonido */
+let saleM = null; const listosM = [];
+export const salidaSonido = abrir => { if (abrir) ac(); if (!ctx) return null; if (!saleM) { saleM = ctx.createGain(); saleM.gain.value = mudo ? 0 : 1; saleM.connect(ctx.destination); } return { c: ctx, a: saleM }; };
+export const alPreparar = f => { listosM.push(f); };

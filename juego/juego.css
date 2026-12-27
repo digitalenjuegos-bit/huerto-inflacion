@@ -139,3 +139,9 @@ body.en-final #mmEscena { display: none; }
 /* el logo morado se perdía en el cielo morado */
 .mm-portada .mm-logo span:last-child { color: #ffd84a; text-shadow: 0 3px 0 #e08a1c, 0 6px 0 #8a3d0c, 0 10px 14px rgba(0,0,0,.35); }
 @media (min-width: 900px) and (max-height: 820px) and (min-height: 461px) { .mm-portada .ev-start { margin-top: 6px; margin-bottom: 8px; } .mm-pie { display: none; } }
+
+/* Reloj de la partida */
+.mm-reloj b { display: inline-block; min-width: 3em; font-size: 18px; font-variant-numeric: tabular-nums; } .mm-reloj.poco b { color: #c62828; }
+@media (prefers-reduced-motion: no-preference) { .mm-reloj.poco b { animation: mmPoco 1s ease-in-out infinite; } @keyframes mmPoco { 50% { transform: scale(1.14); } } }
+@media (max-width: 900px) { .mm-top .mm-preg { display: none; } }
+@media (max-width: 600px) { .mm-reloj b, .mm-monedas b { font-size: 15px; } .mm-top { gap: 7px; } }

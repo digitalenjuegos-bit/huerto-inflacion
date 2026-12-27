@@ -2,8 +2,9 @@
    Muralla del Mercado — juego original de defensa por calles (género «defensa
    por carriles»), con arte, nombres y reglas propias.
 
-   La plaza tiene 5 calles que llegan a 5 puestos del mercado. Antes de cada oleada
-   el estudiante responde una pregunta: si acierta recibe 100 monedas; si falla, 25
+   La partida va por oleadas y tiene reloj (oleadas.js): 15 minutos como máximo si el docente no
+   elige otra cosa. La plaza tiene 5 calles que llegan a 5 puestos del mercado. Antes de cada oleada
+   el estudiante responde una pregunta (dos o tres si son muchas para el tiempo): si acierta recibe 100 monedas; si falla, 25
    y la oleada trae más alzas de precios. Con las monedas invierte en instituciones
    (taller, torre de bonos, muro de reservas, ancla de precios) que se colocan en
    la cuadrícula. Un monstruo de la inflación que llega a un puesto lo cierra.
@@ -19,7 +20,9 @@ import { avisoPlazo } from '../base/tareas.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, alternarMudo, estaMudo } from './sonido.js';
+import { oirSala, nivelSala, sonidoSala } from './musica.js';
 import { crearEscena } from './escena3d.js';
+import { segundos, decide, plan, armar, APENAS } from './oleadas.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -84,11 +87,12 @@ $('mmComoCerrar').addEventListener('click', () => { $('mmComoCapa').hidden = tru
 let estabaEnPausa = false, pausado = false, mirando = false;   /* mirando: el podio está a la vista */
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
-  reglasExtra: 'Antes de cada oleada respondes una pregunta: si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado.',
+  reglasExtra: 'La partida va por oleadas y tiene reloj. Antes de cada oleada respondes una pregunta (o dos o tres, si son muchas): si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado. Si el reloj llega a cero se acaban las oleadas, pero respondes con calma lo que falte: el reloj no baja tu nota.',
   alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; },
   alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
 /* Sala en línea: si el docente abrió una, aquí se espera la salida. null = partida normal, como siempre */
+if (!sesion.tarea) oirSala({ ada: sesion.examen.codigo, curso: sesion.estudiante.curso, prueba: sesion.prueba }).catch(() => {});   /* música de la sala: nunca frena la entrada */
 const sala = sesion.tarea ? null : await entrarSala({ sesion });
 if (sala && sala.salida) await salidaComun(sala, x => (x === 'ya' ? sonar.oleada : sonar.moneda)());
 portada = false;
@@ -99,41 +103,65 @@ const dif = DIF[sesion.ajustes.dificultad] || DIF.suave;
 const N = sesion.preguntas.length;
 const respondidas = new Set(sesion.respondidas.map(a => a.pos));
 st = Object.assign({ fase: 'pregunta', qPos: null, monedas: 150, puestos: [true, true, true, true, true], escobas: [true, true, true, true, true], inst: [], detenidas: 0, oleada: 0, extra: 0, tiempoMs: 0 }, sesion.estadoGuardado || {});
+/* ══════════ Reloj de la partida ══════════
+   En la sala es el mismo para todos y no se detiene; en tareas y fuera de la sala se guarda con el avance y se detiene en pausa.
+   No toca la nota: en cero solo se acaban las oleadas */
+const comun = !!sala && !sala.solo, FIJA = Number(sesion.ajustes.oleada) || 0;
+let DURA = (comun && sala.dura) || segundos(sesion.ajustes), TOPE = plan(DURA, N, FIJA).tope;
+if (st.reloj == null) st.reloj = Math.min((st.tiempoMs || 0) / 1000, DURA * respondidas.size / N);   /* avance guardado antes de que hubiera reloj */
+if (comun && st.salaId !== sala.id) { st.salaId = sala.id; st.agotado = st.aviso60 = false; st.salaPts = 0; }
+const pasado = () => comun ? Math.max(0, (sala.hora() - sala.inicio) / 1000) : st.reloj, quedan = () => st.agotado ? 0 : Math.max(0, DURA - pasado());
+const toca = () => decide(quedan(), N - st.oleada, st.grupo || 1, { fija: FIJA, tope: TOPE });
 let terminado = false, cerrada = false;   /* cerrada: el docente cerró la sala */
 const guardar = () => { if (!terminado) sesion.guardarEstado(st); };
 const vel = crearVelocidad({ sesion, st, guardar });   /* solo para el ranking, nunca para la nota */
+let relojVisto = '', relojGuardado = st.reloj;
+function correrReloj(dt) {
+  if (terminado || cerrada) return;
+  if (!st.agotado) {
+    if (!comun) { if (!pausado && !document.hidden) st.reloj += dt; if (st.reloj - relojGuardado > 15) { relojGuardado = st.reloj; guardar(); } }
+    const s = quedan(); if (s <= 60 && s > 0 && !st.aviso60 && DURA > 120) { st.aviso60 = true; cartel('¡ÚLTIMO MINUTO!', 'Defiende tus puestos hasta el final'); sonar.oleada(); }
+    if (s <= 0) seAcabo();
+  }
+  const s = Math.ceil(quedan()), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  if (t !== relojVisto) { relojVisto = t; $('mmReloj').textContent = t; $('mmReloj').parentElement.classList.toggle('poco', s <= 60); }
+}
+/* El reloj llegó a cero: los monstruos se van y los puestos quedan como están. Las preguntas que falten siguen, sin oleadas */
+function seAcabo() {
+  if (st.agotado) return; st.agotado = true; st.reloj = pasado();
+  const faltan = N - respondidas.size, sub = faltan ? 'Responde con calma lo que te falta: ' + (faltan === 1 ? '1 pregunta' : faltan + ' preguntas') : 'El mercado cerró por hoy';
+  if (st.fase === 'oleada') {
+    alzas.forEach(a => chispear(a.x, a.f, ALZAS[a.tipo].color, 8)); alzas = []; porSalir = []; barridas = []; superada();
+    cartel('¡SE ACABÓ EL TIEMPO!', sub); sonar.oleada(); setTimeout(siguiente, 2400);
+  } else { guardar(); hud(); if (faltan) avisar('Se acabó el tiempo de las oleadas. Responde con calma lo que te falta.', 5000); }
+}
 
 /* ══════════ Oleadas ══════════ */
-let alzas = [], tiros = [], porSalir = [], proxId = 1, salidaT = 0, totalOleada = 0, velocidad = 1, sacudir = 0;
+let alzas = [], tiros = [], porSalir = [], proxId = 1, salidaT = 0, totalOleada = 0, duraOla = 0, velocidad = 1, sacudir = 0;
 const recargas = Object.fromEntries(ORDEN.map(k => [k, 0]));
 function armarOleada(n, extra) {
   /* n = 1..N. Más alzas y tipos más duros a medida que avanza la partida */
   const avance = N > 1 ? (n - 1) / (N - 1) : 0;
   escalaVida = dif.vida * (1 + avance * 0.6);
-  const total = 2 + Math.round(avance * 5) + dif.extra + extra;
-  const lista = [];
-  for (let k = 0; k < total; k++) {
-    const r = (k * 37 + n * 13) % 10, ultima = n === N && k >= total - 3;
-    const tipo = avance > 0.55 && r < 3 ? 'blindada' : avance > 0.25 && r > 6 ? 'veloz' : 'alza';
-    lista.push({ tipo, f: (k * 3 + n * 2) % FILAS, espera: k === 0 ? 8 : (ultima ? 0.8 : 3 - avance * 0.9) });   /* la última oleada cierra con una avalancha */
-  }
-  return lista;
+  duraOla = toca().dura || Math.max(APENAS, Math.min(TOPE, quedan()));
+  return armar({ dura: duraOla, avance, n, dif, extra, ultima: n === N, filas: FILAS });
 }
 function empezarOleada() {
   if (cerrada || terminado) return;
+  if (quedan() < 10) return siguiente();
   st.fase = 'oleada'; alzas = []; tiros = []; salidaT = 0;
   porSalir = armarOleada(st.oleada, st.extra); totalOleada = porSalir.length;
   if (!st.escobas) st.escobas = [true, true, true, true, true];
   sonar.oleada();
   if (st.oleada === N) cartel('¡ÚLTIMA OLEADA!', 'Llegan todos los monstruos juntos');
-  else avisar('¡Oleada ' + st.oleada + '! Los monstruos llegan en 8 segundos: planta tus verduras.');
+  else avisar('¡Oleada ' + ((st.ola || 0) + 1) + '! Los monstruos llegan en 8 segundos: planta tus verduras.');
   guardar(); hud();
 }
 function salirAlzas(dt) {
   if (!porSalir.length) return;
   salidaT += dt;
   if (salidaT >= porSalir[0].espera) {
-    salidaT = 0; const s = porSalir.shift(), d = ALZAS[s.tipo];
+    salidaT = 0; const s = porSalir.shift(), d = ALZAS[s.tipo]; if (s.horda) { cartel('¡VIENE OTRA HORDA!', 'Refuerza las calles más débiles'); sonar.oleada(); }
     alzas.push({ id: proxId++, tipo: s.tipo, f: s.f, x: COLS + 0.4, vida: d.vida * escalaVida, lentoT: 0, golpeT: 0, comiendo: null });
   }
 }
@@ -235,18 +263,21 @@ function barraOleada() {
   const b = $('mmBarraOl'); if (st.fase !== 'oleada' || !totalOleada) { b.hidden = true; return; }
   b.hidden = false; const hecho = 1 - (porSalir.length + alzas.length * 0.5) / totalOleada;
   b.querySelector('i').style.width = Math.round(100 * Math.max(0.04, Math.min(1, hecho))) + '%';
-  b.querySelector('span').textContent = st.oleada === N ? 'ÚLTIMA OLEADA' : 'OLEADA ' + st.oleada;
+  b.querySelector('span').textContent = st.oleada === N ? 'ÚLTIMA OLEADA' : 'OLEADA ' + ((st.ola || 0) + 1);
 }
 function ganar(n, x, f) {
   st.monedas += n; sonar.moneda();
   if (E3) E3.texto(x, f, '+' + n + ' 🪙', 'moneda');
   hud();
 }
-function finOleada() {
-  st.fase = 'entre'; st.extra = 0; tiros = [];
+function superada() {
+  const g = st.grupo || 1; st.fase = 'entre'; st.extra = 0; st.grupo = 0; st.ola = (st.ola || 0) + 1; tiros = [];
   /* Puntos de la sala: no usan los monstruos detenidos, porque fallar trae más monstruos */
-  if (st.salaOl !== st.oleada) { st.salaOl = st.oleada; st.salaPts = (st.salaPts || 0) + 10 * st.puestos.filter(Boolean).length; }
+  if (st.salaOl !== st.oleada) { st.salaOl = st.oleada; st.salaPts = (st.salaPts || 0) + 10 * g * (1 + st.puestos.filter(Boolean).length); }   /* 10 por resistir la oleada y 10 por puesto. g: preguntas que juntó la oleada, para que todos puedan sumar lo mismo */
   guardar(); hud();
+}
+function finOleada() {
+  superada();
   if (respondidas.size < N) cartel('¡OLEADA SUPERADA!', 'Prepárate para la siguiente pregunta');
   setTimeout(siguiente, 1400);
 }
@@ -269,16 +300,21 @@ function responder(p, i, botones) {
   if (cerrada || respondidas.has(p.pos)) return;
   const r = vel.contar(() => sesion.responder(p.pos, i));
   respondidas.add(p.pos);
-  st.monedas += r.ok ? 150 : 50; st.extra = r.ok ? 0 : 2; st.oleada = respondidas.size;
+  st.monedas += r.ok ? 150 : 50; st.extra = (st.extra || 0) + (r.ok ? 0 : 2); st.oleada = respondidas.size; st.grupo = (st.grupo || 0) + 1;
+  /* Acertar reabre un puesto cerrado: en una partida larga, nadie se queda sin nada que defender */
+  const vuelve = r.ok ? st.puestos.indexOf(false) : -1; if (vuelve >= 0) st.puestos[vuelve] = true;
   (r.ok ? sonar.acierto : sonar.fallo)();
   botones.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
   r.ok ? celebra.acertar(botones[i], card) : celebra.fallar(botones[i], botones[r.correctaIdx]);
-  card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), r.ok ? '¡Correcto! Recibes 150 monedas para invertir.' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.' + ' Recibes solo 50 monedas y llegan 2 monstruos más.'));
+  card.append(el('p', 'mm-fb ' + (r.ok ? 'ok' : 'bad'), (r.ok ? '¡Correcto!' : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.') + (quedan() < APENAS ? '' : r.ok ? ' Recibes 150 monedas para invertir' + (vuelve >= 0 ? ' y reabre el puesto de la calle ' + (vuelve + 1) + '.' : '.') : ' Recibes solo 50 monedas y llegan 2 monstruos más.')));
   if (r.explicacion) card.append(el('p', 'mm-exp', r.explicacion.replace(/\*\*/g, '')));
-  const fila = el('div', 'ev-row'), b = el('button', 'ev-btn verde', 'A DEFENDER ▸'); b.type = 'button';
-  b.addEventListener('click', () => { capa.hidden = true; celebra.limpiar(); empezarOleada(); }); fila.append(b); card.append(fila);
+  const va = toca().ola, fila = el('div', 'ev-row'), b = el('button', 'ev-btn verde', va ? 'A DEFENDER ▸' : respondidas.size < N ? 'SIGUIENTE PREGUNTA ▸' : 'VER MI RESULTADO ▸'); b.type = 'button';
+  b.addEventListener('click', () => { if (b.disabled) return; b.disabled = true; capa.hidden = true; celebra.limpiar(); if (va) empezarOleada(); else siguiente(); });   /* lo que dice el botón, aunque el reloj haya bajado mientras leía */ fila.append(b); card.append(fila);
   st.fase = 'listo'; guardar(); hud();
 }
+
+/* Después de responder: oleada u otra pregunta, según lo que quede en el reloj */
+function seguir() { if (toca().ola) empezarOleada(); else siguiente(); }
 
 /* ══════════ Colocar y retirar instituciones ══════════ */
 let sel = 'taller';
@@ -340,7 +376,7 @@ addEventListener('keydown', e => {
 /* ══════════ HUD y avisos ══════════ */
 function hud() {
   $('mmMonedas').textContent = st.monedas;
-  $('mmOleada').textContent = Math.max(1, st.oleada) + ' / ' + N;
+  $('mmOleada').textContent = Math.max(1, (st.ola || 0) + (st.fase === 'entre' || st.fase === 'fin' ? 0 : 1)); $('mmPreg').textContent = respondidas.size + ' / ' + N;
   $('mmPuestos').textContent = st.puestos.filter(Boolean).length + ' / 5';
   $('mmDet').textContent = st.detenidas;
   barra();
@@ -354,7 +390,7 @@ $('mmRapido').addEventListener('click', () => {
 });
 $('mmPausa').addEventListener('click', () => {
   if (terminado) return; pausado = !pausado; $('mmPausa').textContent = pausado ? '▶' : '⏸';
-  if (pausado) avisar('Juego en pausa.'); else ultimo = performance.now();
+  if (pausado) avisar(comun && !st.agotado ? 'Juego en pausa, pero el reloj de la sala sigue corriendo.' : 'Juego en pausa.', 3500); else ultimo = performance.now();
 });
 
 /* ══════════ Sala en línea ══════════ */
@@ -375,7 +411,12 @@ function iniciarSala() {
   sala.alCerrarse(() => cerrarPartida(false));
   sala.mover(() => ({ lugar: st.puestos.filter(Boolean).length, dx: 0, dy: 0, puntos: st.salaPts || 0, prog: (st.salaOl || 0) / N, llegada: 0 }), dormirOculto);   /* el puesto y los compañeros se mantienen al día aunque la ventana no se vea */
   /* Podio en la pantalla del estudiante al terminar la competencia o cerrarse la sala */
-  podioEnJuego({ sala, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel: vel, jugando: () => !terminado && !cerrada, ocupado: () => !capa.hidden,
+  /* El docente suma o quita minutos: las oleadas que siguen se acomodan solas */
+  sala.alCambiar(s => { if (!comun || !s || s.id !== sala.id || !s.dura || s.dura === DURA || st.agotado || terminado) return; const d = Math.round((s.dura - DURA) / 60); DURA = s.dura; TOPE = plan(DURA, N, FIJA).tope;
+    if (quedan() > 60) st.aviso60 = false; if (d) avisar('Tu docente cambió el tiempo: ' + (d > 0 ? '+' : '−') + Math.abs(d) + (Math.abs(d) === 1 ? ' minuto.' : ' minutos.'), 4000); });
+  /* El podio sale unos segundos después del reloj. A quien todavía responde se le muestra al terminar, cuando su nota ya se guardó */
+  const alFinal = Object.assign(Object.create(sala), { alPodio: f => sala.alPodio(async (js, yo) => { while ((st.agotado || quedan() <= 0) && !terminado && !cerrada) await new Promise(r => setTimeout(r, 250)); f(js, yo); }) });
+  podioEnJuego({ sala: alFinal, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel: vel, jugando: () => !terminado && !cerrada, ocupado: () => !capa.hidden,
     alAbrir() { mirando = true; }, alCerrar() { mirando = false; ultimo = performance.now(); } });
 }
 
@@ -390,7 +431,7 @@ async function finalizar() {
   $('juego').hidden = true; corriendo = false; document.body.classList.add('en-final'); document.querySelector('.mm-textos')?.remove();
   const sg = Math.round(st.tiempoMs / 1000);
   sesion.mostrarResumen($('final'), res, { titulo: puestos === 5 ? '¡HUERTO DEFENDIDO!' : 'DEFENSA TERMINADA', subtitulo: puestos === 5 ? 'Ningún monstruo de la inflación llegó al mercado.' : 'Salvaste ' + puestos + ' de los 5 puestos del mercado.',
-    datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Verduras en pie', st.inst.length], ['Tiempo de juego', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
+    datos: [[puestos + '/5', 'Puestos a salvo'], [st.detenidas, 'Monstruos detenidos'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'), 'Tiempo']], extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Puestos a salvo', puestos + ' de 5'], ['Monstruos detenidos', st.detenidas], ['Oleadas superadas', st.ola || 0], ['Verduras en pie', st.inst.length], ['Tiempo de juego', Math.floor(sg / 60) + ' min ' + (sg % 60) + ' s']] });
   if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(tablero.fin || s, sala); if (t) $('final').append(t); }).catch(() => {});
 }
 
@@ -398,7 +439,7 @@ async function finalizar() {
 let ultimo = performance.now(), corriendo = true, acum = 0, refrescoBarra = 0;
 const PASO = 1 / 60;
 function cuadro(now) {
-  const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now;
+  const real = Math.max(0, (now - ultimo) / 1000), dt = Math.min(real, 0.1); ultimo = now; correrReloj(mirando ? 0 : Math.min(real, 1));
   if (!pausado && !mirando && !document.hidden) {
     /* Pasos fijos de 1/60 s: a velocidad x2 se dan el doble de pasos iguales, así la física no cambia */
     acum += dt * (st.fase === 'oleada' ? velocidad : 1);
@@ -410,7 +451,7 @@ function cuadro(now) {
     }
     if (now - refrescoBarra > 250) { refrescoBarra = now; document.querySelectorAll('.mm-carta[data-tipo]').forEach(b => { const k = b.dataset.tipo; b.style.setProperty('--rec', recargas[k] > 0 ? recargas[k] / INST[k].recarga : 0); b.classList.toggle('recarga', recargas[k] > 0); b.classList.toggle('caro', st.monedas < INST[k].costo); }); }
   }
-  barraOleada();
+  barraOleada(); nivelSala(pausado ? 0 : capa.hidden ? 1 : 0.5);
   if (E3) E3.render({ cada: CADA, avance: N > 1 ? (st.oleada - 1) / (N - 1) : 0, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
     avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia(),
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
@@ -425,8 +466,8 @@ if (st.fase === 'oleada' || st.fase === 'listo') {
   /* Al recargar a mitad de una oleada, esa oleada empieza de nuevo. Se pasa a «listo» antes,
      para que el bucle no vea una oleada vacía y la dé por terminada. */
   st.fase = 'listo';
-  avisar('Continúas donde ibas: la oleada empieza de nuevo.');
-  setTimeout(empezarOleada, 1200);
+  avisar(st.agotado ? 'Continúas donde ibas.' : 'Continúas donde ibas: la oleada empieza de nuevo.');
+  setTimeout(seguir, 1200);
 } else siguiente();
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__mm = { sala, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
+window.__mm = { get musica() { return sonidoSala(); }, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */

@@ -26,10 +26,11 @@
   <div class="ev-card mm-como">
     <h2>CÓMO JUGAR</h2>
     <ol>
-      <li><b>Antes de cada oleada respondes una pregunta.</b> Si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos.</li>
+      <li><b>La partida va por oleadas y tiene reloj.</b> En cero se acaban las oleadas, pero respondes con calma lo que falte: el reloj no baja tu nota.</li>
+      <li><b>Antes de cada oleada respondes una pregunta</b> (dos o tres, si son muchas para el tiempo). Si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos.</li>
       <li><b>Los monstruos de la inflación</b> avanzan por las 5 calles del huerto hacia los puestos del mercado. Un «!» rojo avisa por dónde entran.</li>
       <li><b>Planta verduras defensoras:</b> elige una abajo y tócala en una casilla del huerto.</li>
-      <li><b>Cada puesto que alcanzan se cierra.</b> Gana quien acierta más; en empate, quien salva más puestos y detiene más monstruos.</li>
+      <li><b>Cada puesto que alcanzan se cierra,</b> y cada respuesta correcta reabre uno. Gana quien acierta más; en empate, quien salva más puestos y detiene más monstruos.</li>
     </ol>
     <div class="mm-como-lista">
       <p><b>🎃 Calabaza Ahorro</b> (50): junta 25 monedas cada pocos segundos. Ahorrar hoy permite invertir mañana.</p>
@@ -51,7 +52,9 @@
 <main id="juego" hidden>
   <header class="mm-top">
     <span class="mm-monedas">🪙 <b id="mmMonedas">0</b></span>
-    <span>Oleada <b id="mmOleada">1 / 1</b></span>
+    <span class="mm-reloj" title="Tiempo que queda de la partida">⏱ <b id="mmReloj">15:00</b></span>
+    <span>Oleada <b id="mmOleada">1</b></span>
+    <span class="mm-preg">Preguntas <b id="mmPreg">0 / 0</b></span>
     <span>Puestos <b id="mmPuestos">5</b></span>
     <span class="mm-det">Detenidas <b id="mmDet">0</b></span>
     <button class="mm-ico" id="mmMudo" type="button" aria-label="Sonido">🔊</button>
