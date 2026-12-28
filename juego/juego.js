@@ -3,7 +3,7 @@
    por carriles»), con arte, nombres y reglas propias.
 
    La partida va por oleadas y tiene reloj (oleadas.js): 15 minutos como máximo si el docente no
-   elige otra cosa. La plaza tiene 5 calles que llegan a 5 puestos del mercado. Antes de cada oleada
+   elige otra cosa. La plaza tiene 5 calles que llegan a 5 puestos del mercado. La primera oleada va sin pregunta; antes de cada una de las demás
    el estudiante responde una pregunta (dos o tres si son muchas para el tiempo): si acierta recibe 100 monedas; si falla, 25
    y la oleada trae más alzas de precios. Con las monedas invierte en instituciones
    (taller, torre de bonos, muro de reservas, ancla de precios) que se colocan en
@@ -23,7 +23,7 @@ import { sonar, alternarMudo, estaMudo, callarEscena } from './sonido.js';
 import { oirSala, nivelSala, sonidoSala, musicaSala } from './musica.js';
 import { musicaFase, oidoMusica } from './musica-juego.js';
 import { crearEscena } from './escena3d.js';
-import { segundos, decide, plan, armar, porOleada, abiertasEn, APENAS, PRIMERO } from './oleadas.js';
+import { segundos, decide, plan, armar, porOleada, abiertasEn, apertura, presion, APENAS, PRIMERO } from './oleadas.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -31,17 +31,17 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 /* ══════════ Reglas ══════════ */
 const FILAS = 5, COLS = 9;
 const INST = {
-  taller: { nombre: 'Calabaza Ahorro', icono: '🎃', costo: 50, vida: 5, cada: 7, recarga: 3, desc: 'Ahorra 25 monedas' },
+  taller: { nombre: 'Calabaza Ahorro', icono: '🎃', costo: 50, vida: 5, cada: 10, recarga: 3, desc: 'Ahorra 25 monedas' },
   torre:  { nombre: 'Mazorca Bonos', icono: '🌽', costo: 100, vida: 5, cada: 1.4, recarga: 3, desc: 'Lanza granos-bono' },
   muro:   { nombre: 'Papa Reserva', icono: '🥔', costo: 50, vida: 18, recarga: 10, desc: 'Aguanta y frena' },
   ancla:  { nombre: 'Coliflor Ancla', icono: '🥦', costo: 150, vida: 5, cada: 2, recarga: 12, desc: 'Congela precios' },
   rabano:    { nombre: 'Rábano Previsión', icono: '🌱', costo: 25, vida: 3, recarga: 8, listo: 9, dano: 14, desc: 'Trampa: tarda 9 s' },
-  zanahoria: { nombre: 'Zanahoria Productividad', icono: '🥕', costo: 75, vida: 5, recarga: 10, desc: 'Acelera a sus vecinas' },
+  zanahoria: { nombre: 'Zanahoria Productividad', icono: '🥕', costo: 75, vida: 5, recarga: 10, desc: 'Vecinas al doble' },
   lechuga:   { nombre: 'Lechuga Subsidio', icono: '🥬', costo: 75, vida: 6, cada: 3, recarga: 10, cura: 2, gasto: 5, desc: 'Cura, gasta 5' },
   cebolla:   { nombre: 'Cebolla Tasa', icono: '🧅', costo: 125, vida: 6, recarga: 22, listo: 1.3, dano: 8, desc: 'Estalla y enfría' },
   tomate:    { nombre: 'Tomate Competencia', icono: '🍅', costo: 200, vida: 5, cada: 2, recarga: 12, desc: 'Dispara a 3 calles' }
 };
-const IMPULSO = 1.4;   /* junto a una Zanahoria, las demás trabajan 40 % más rápido (no se acumula) */
+const IMPULSO = 2;   /* junto a una Zanahoria, las demás trabajan el doble de rápido (no se acumula) */
 const ORDEN = ['taller', 'torre', 'muro', 'ancla', 'rabano', 'zanahoria', 'lechuga', 'cebolla', 'tomate'], CADA = Object.fromEntries(ORDEN.map(k => [k, INST[k].cada]));
 /* Monstruos de la inflación: diseños propios (blobs con cuernos de etiqueta de precio) */
 const ALZAS = {
@@ -88,7 +88,7 @@ $('mmComoCerrar').addEventListener('click', () => { $('mmComoCapa').hidden = tru
 let estabaEnPausa = false, pausado = false, mirando = false;   /* mirando: el podio está a la vista */
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
-  reglasExtra: 'La partida va por oleadas y tiene reloj. Antes de cada oleada respondes una pregunta (o dos o tres, si son muchas): si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado. Si el reloj llega a cero se acaban las oleadas, pero respondes con calma lo que falte: el reloj no baja tu nota.',
+  reglasExtra: 'La partida va por oleadas y tiene reloj. Empieza directo con la primera oleada. Después, antes de cada una respondes una pregunta (o dos o tres, si son muchas): si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado. Si el reloj llega a cero se acaban las oleadas, pero respondes con calma lo que falte: el reloj no baja tu nota.',
   alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; },
   alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
@@ -140,16 +140,21 @@ function seAcabo() {
 /* ══════════ Oleadas ══════════ */
 let alzas = [], tiros = [], porSalir = [], proxId = 1, salidaT = 0, totalOleada = 0, duraOla = 0, velocidad = 1, sacudir = 0;
 const recargas = Object.fromEntries(ORDEN.map(k => [k, 0]));
+const REFUERZO = { cantidad: 1.5, vida: 1.2, decrece: 0.2 };   /* con el huerto lleno: cuántos monstruos más y cuánta vida más (1 = el doble). decrece: rendimientos decrecientes, cuánto más tarda cada Calabaza por cada una después de la segunda */
+const tardaCalabaza = () => INST.taller.cada * (1 + REFUERZO.decrece * Math.max(0, st.inst.filter(i => i.tipo === 'taller').length - 2));
 function armarOleada(n, extra) {
   /* n = 1..N. Más alzas y tipos más duros a medida que avanza la partida */
-  const avance = N > 1 ? (n - 1) / (N - 1) : 0;
-  escalaVida = dif.vida * (1 + avance * 0.6);
-  duraOla = toca().dura || Math.max(APENAS, Math.min(TOPE, quedan()));
-  return armar({ dura: duraOla, avance, n, dif, extra, ultima: n === N, primera: primera(), filas: FILAS });
+  const avance = N > 1 ? Math.max(0, n - 1) / (N - 1) : 0;
+  const pr = presion(st.inst.length, st.puestos.filter(Boolean).length);
+  escalaVida = dif.vida * (1 + avance * 0.6) * (1 + pr * REFUERZO.vida);
+  duraOla = abriendo() ? apertura(quedan()) : toca().dura || Math.max(APENAS, Math.min(TOPE, quedan()));
+  return armar({ dura: duraOla, avance, n, dif, extra, ultima: n === N, primera: primera(), refuerzo: pr * REFUERZO.cantidad, filas: FILAS });
 }
 /* ══════════ Arranque guiado ══════════
    Las verduras se abren de a poco, la primera oleada es más suave y una mano señala las dos primeras siembras. Nada de esto toca la nota */
-if (st.olas == null) st.olas = sesion.estadoGuardado ? 1 : plan(quedan(), N - respondidas.size, FIJA).olas.length;   /* una partida guardada antes de este cambio sigue con las nueve */
+if (!sesion.estadoGuardado && !respondidas.size && quedan() >= 120) { st.abre = true; st.monedas = 200; }   /* la partida empieza con la batalla; las preguntas vienen después */
+if (st.olas == null) st.olas = sesion.estadoGuardado ? 1 : plan(quedan(), N - respondidas.size, FIJA).olas.length + (st.abre ? 1 : 0);
+const abriendo = () => !!st.abre && !(st.ola > 0) && !respondidas.size && !st.agotado;   /* una partida guardada antes de este cambio sigue con las nueve */
 const MINIMO = 100, abiertas = () => abiertasEn(st.ola || 0, st.olas), abierta = k => ORDEN.indexOf(k) < abiertas();
 const primera = () => !(st.ola > 0) && st.olas > 1 && st.oleada < N;
 const oleadaDe = k => Math.max(0, Math.ceil((ORDEN.indexOf(k) - 2) / porOleada(st.olas))) + 1;
@@ -184,7 +189,7 @@ function empezarOleada() {
   const nuevas = st.ola > 0 ? ORDEN.slice(abiertasEn(st.ola - 1, st.olas), abiertas()).map(k => INST[k].nombre) : [];
   sonar.oleada();
   if (st.oleada === N) cartel('¡ÚLTIMA OLEADA!', 'Llegan todos los monstruos juntos');
-  else if (primera()) avisar('¡Oleada 1! Los monstruos llegan en ' + PRIMERO + ' segundos. Empieza con una Calabaza: junta monedas.', 5000);
+  else if (primera()) avisar('¡Oleada 1! Monstruos en ' + PRIMERO + ' segundos. Planta una Calabaza: junta monedas.', 4500);
   else avisar('¡Oleada ' + ((st.ola || 0) + 1) + '! ' + (nuevas.length ? 'Nuevas: ' + nuevas.join(' y ') + '.' : 'Los monstruos llegan en 8 segundos.') + (fondo ? ' Fondo de emergencia: +' + fondo + ' monedas.' : ''), 4000);
   guardar(); hud();
 }
@@ -206,9 +211,11 @@ function golpear(i, lista, frio) {
   lista.forEach(a => { a.vida -= d.dano; a.golpeT = 0.12; if (frio) a.lentoT = 5; });
   if (E3) E3.estallar(i.c + 0.5, i.f, i.tipo);
 }
+/* Las que una Zanahoria acelera: las que producen, disparan o curan y están pegadas a ella */
+const ayudadas = () => { const z = st.inst.filter(i => i.tipo === 'zanahoria'); return z.length ? st.inst.filter(i => INST[i.tipo].cada && z.some(q => cerca(q, i))) : []; };
 function paso(dt) {
   salirAlzas(dt);
-  const zanahorias = st.inst.filter(i => i.tipo === 'zanahoria');
+  const zanahorias = st.inst.filter(i => i.tipo === 'zanahoria'), tarda = tardaCalabaza();
   /* Instituciones */
   st.inst.forEach(i => {
     i.golpeT = Math.max(0, (i.golpeT || 0) - dt);
@@ -231,7 +238,7 @@ function paso(dt) {
       return;
     }
     if (i.tipo === 'taller') {
-      if (i.carga >= d.cada) { i.carga = 0; ganar(25, i.c + 0.5, i.f); }
+      if (i.carga >= tarda) { i.carga = 0; ganar(25, i.c + 0.5, i.f); }
     } else if (i.carga >= d.cada && alzas.some(a => a.f === i.f && a.x > i.c + 0.3 && a.x < COLS + 0.3)) {
       i.carga = 0; tiros.push({ f: i.f, x: i.c + 0.75, ancla: i.tipo === 'ancla' }); sonar.disparo();
     }
@@ -304,12 +311,13 @@ function ganar(n, x, f) {
 function superada() {
   const g = st.grupo || 1; st.fase = 'entre'; st.extra = 0; st.grupo = 0; st.ola = (st.ola || 0) + 1; tiros = [];
   /* Puntos de la sala: no usan los monstruos detenidos, porque fallar trae más monstruos */
-  if (st.salaOl !== st.oleada) { st.salaOl = st.oleada; st.salaPts = (st.salaPts || 0) + 10 * g * (1 + st.puestos.filter(Boolean).length); }   /* 10 por resistir la oleada y 10 por puesto. g: preguntas que juntó la oleada, para que todos puedan sumar lo mismo */
+  if (st.oleada && st.salaOl !== st.oleada) {   /* la de práctica no da puntos: quien entra tarde a la sala no la juega */
+    st.salaOl = st.oleada; st.salaPts = (st.salaPts || 0) + 10 * g * (1 + st.puestos.filter(Boolean).length); }   /* 10 por resistir la oleada y 10 por puesto. g: preguntas que juntó la oleada, para que todos puedan sumar lo mismo */
   guardar(); hud();
 }
 function finOleada() {
   superada();
-  if (respondidas.size < N) cartel('¡OLEADA SUPERADA!', 'Prepárate para la siguiente pregunta');
+  if (respondidas.size < N) cartel('¡OLEADA SUPERADA!', respondidas.size ? 'Prepárate para la siguiente pregunta' : 'Ahora una pregunta: acierta y gana 150 monedas');
   setTimeout(siguiente, 1400);
 }
 
@@ -345,7 +353,7 @@ function responder(p, i, botones) {
 }
 
 /* Después de responder: oleada u otra pregunta, según lo que quede en el reloj */
-function seguir() { if (toca().ola) empezarOleada(); else siguiente(); }
+function seguir() { if (abriendo() || toca().ola) empezarOleada(); else siguiente(); }
 
 /* ══════════ Colocar y retirar instituciones ══════════ */
 let sel = 'taller';
@@ -381,6 +389,10 @@ canvas.addEventListener('pointerdown', e => {
   if (recargas[sel] > 0) { avisar(d.nombre + ' está creciendo: espera ' + Math.ceil(recargas[sel]) + ' s.'); sonar.nada(); return; }
   st.monedas -= d.costo; recargas[sel] = d.recarga; st.inst.push({ tipo: sel, f, c, vida: d.vida, carga: 0, nace: performance.now() });
   chispear(c + 0.5, f, '#8a5a32', 10, 0.7); sonar.poner(); guardar(); hud();
+  const cal = sel === 'taller' ? st.inst.filter(i => i.tipo === 'taller').length : 0;
+  if (cal > 2) avisar('Rendimientos decrecientes: con ' + cal + ' Calabazas, cada una junta más lento.', 3500);
+  else if (sel === 'zanahoria') { const n = ayudadas().filter(i => cerca(i, { f, c })).length; avisar(n ? '¡Productividad! ' + (n === 1 ? '1 verdura vecina trabaja' : n + ' verduras vecinas trabajan') + ' el doble de rápido.' : 'La Zanahoria acelera a las verduras pegadas a ella. Planta otras a su lado.', 4000); }
+  else if (INST[sel].cada && ayudadas().some(i => i.f === f && i.c === c)) avisar(d.nombre + ' trabaja el doble gracias a la Zanahoria.', 2600);
 });
 
 /* Vista previa al pasar el ratón: casilla verde si se puede plantar, roja si no */
@@ -511,8 +523,8 @@ function cuadro(now) {
   const escena = cine ? E3.cine.cuadro(pausado || mirando ? 0 : dt) : null; if (cine && !escena) cortarCine();
   const senal = E3 ? guiar() : null;
   if (escena) E3.render(escena, now);
-  else if (E3) E3.render({ cada: CADA, avance: N > 1 ? (st.oleada - 1) / (N - 1) : 0, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
-    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia() || senal,
+  else if (E3) E3.render({ cada: CADA, avance: N > 1 ? Math.max(0, st.oleada - 1) / (N - 1) : 0, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
+    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], impulsadas: ayudadas(), previa: estadoPrevia() || senal,
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);
 }
@@ -527,7 +539,8 @@ if (st.fase === 'oleada' || st.fase === 'listo') {
   st.fase = 'listo';
   avisar(st.agotado ? 'Continúas donde ibas.' : 'Continúas donde ibas: la oleada empieza de nuevo.');
   setTimeout(seguir, 1200);
-} else if (!respondidas.size && !sesion.estadoGuardado && !(comun && pasado() > 20)) verCine(ev => E3.cine.entrada(ev)).then(() => { if (!cerrada && !terminado) siguiente(); });   /* partida nueva; quien llega tarde a la sala va directo a la pregunta */
+} else if (!respondidas.size && !sesion.estadoGuardado && !(comun && pasado() > 20)) verCine(ev => E3.cine.entrada(ev)).then(() => { if (!cerrada && !terminado) seguir(); });   /* partida nueva; quien llega tarde a la sala se salta la escena */
+else if (abriendo()) seguir();
 else siguiente();
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__mm = { get cine() { return cine; }, verCine, cortarCine, get musica() { return sonidoSala(); }, oidoMusica, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, abiertas, abierta, guia, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
+window.__mm = { get cine() { return cine; }, verCine, cortarCine, get musica() { return sonidoSala(); }, oidoMusica, REFUERZO, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, abiertas, abierta, guia, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */

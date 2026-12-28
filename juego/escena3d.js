@@ -275,6 +275,10 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   const resalte = malla(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: '#8be05a', transparent: true, opacity: 0.4, depthWrite: false }), [0, 0.1, 0], [1], false);
   resalte.rotation.x = -Math.PI / 2; resalte.visible = false; scene.add(resalte);
   let fantasma = null, fantasmaTipo = null;
+  const texDoble = (() => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#ff8a1f'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(5, 5, 86, 54, 24) : g.rect(5, 5, 86, 54); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '900 38px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('x2', 48, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const planoOro = op => { const m = malla(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: op, depthWrite: false }), [0, 0, 0], [1], false); m.rotation.x = -Math.PI / 2; return m; };
+  const dobles = Array.from({ length: 30 }, () => { const g = new THREE.Group(), piso = planoOro(0.35), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texDoble, depthTest: false })); s.scale.set(0.36, 0.24, 1); s.renderOrder = 3; g.add(piso, s); g.visible = false; scene.add(g); return { g, piso, s }; });
+  const alcance = planoOro(0.28); alcance.scale.set(3.1, 3.1, 1); alcance.visible = false; scene.add(alcance);
 
   /* ══════════ Objetos que cambian (verduras, monstruos, tiros, escobas) ══════════ */
   const vivos = new Map();   /* objeto del juego → malla */
@@ -301,6 +305,27 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   /* ══════════ Cámara ══════════ */
   let modoPortada = false, sacudir = 0;
   const objetivo = new THREE.Vector3();
+  /* En celular la vista se calcula para que el huerto llene lo que dejan libre el marcador y las cartas.
+     En vertical se mira desde los puestos: los monstruos bajan desde arriba y las casillas quedan grandes */
+  const cam2 = new THREE.PerspectiveCamera(40, 1, 0.1, 200), pv2 = new THREE.Vector3(); let hechoPara = '', vista = null;
+  function encuadre() {
+    const w = innerWidth, h = innerHeight, alto = w <= 600 && h > w, bajo = !alto && h <= 480; if (!alto && !bajo) return null;
+    if (hechoPara === w + 'x' + h) return vista; hechoPara = w + 'x' + h;
+    const e = alto ? 0.98 : 0.86, dir = alto ? [-Math.cos(e), Math.sin(e), 0] : [0, Math.sin(e), Math.cos(e)];
+    const R = alto ? { x0: 6, x1: w - 6, y0: 66, y1: h - 186 } : { x0: 8, x1: w - 8, y0: 54, y1: h - 74 };
+    const P = alto ? [[-1.6, 0, 0], [-1.6, 0, 5], [9.2, 0, -0.1], [9.2, 0, 5.1], [9.2, 0.7, 2.5]] : [[-1.5, 0, 5], [-1.5, 1.1, 0], [9.4, 0, 5], [9.4, 0.8, 0.5]];
+    let D = 14, mx = 4, mz = 2.5; cam2.aspect = w / h; cam2.updateProjectionMatrix();
+    for (let k = 0; k < 40; k++) {
+      cam2.position.set(mx + dir[0] * D, dir[1] * D, mz + dir[2] * D); cam2.lookAt(mx, 0, mz); cam2.updateMatrixWorld();
+      let a = 1e9, b = -1e9, c = 1e9, d = -1e9; P.forEach(p => { pv2.set(...p).project(cam2); const x = (pv2.x + 1) / 2 * w, y = (1 - pv2.y) / 2 * h; a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); });
+      const u = 2 * D * Math.tan(20 * Math.PI / 180) / h, dx = ((a + b) / 2 - (R.x0 + R.x1) / 2) * u, dy = ((c + d) / 2 - (R.y0 + R.y1) / 2) * u / Math.sin(e);
+      if (alto) { mz += dx * 0.7; mx -= dy * 0.7; } else { mx += dx * 0.7; mz += dy * 0.7; }
+      D *= 1 + (Math.max((b - a) / (R.x1 - R.x0), (d - c) / (R.y1 - R.y0)) - 1) * 0.7;
+    }
+    return vista = { ojo: [mx + dir[0] * D, dir[1] * D, mz + dir[2] * D], mira: [mx, 0, mz], D };
+  }
+  /* Cuánto giran los personajes para dar la cara: 0 en la vista de siempre, un cuarto de vuelta en vertical */
+  const giroCara = () => { const az = Math.atan2(objetivo.x - camera.position.x, camera.position.z - objetivo.z); return modoPortada ? 0 : -Math.max(0, Math.min(1, (az - 0.7) / 0.8)) * Math.PI / 2; };
   function ubicarCamara(t, toma) {
     const asp = camera.aspect; camera.near = 0.1;
     if (!modoPortada && camera.view && camera.view.enabled) camera.clearViewOffset();
@@ -319,12 +344,13 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     } else {
       /* En pantallas angostas la cámara se aleja para que entren las 9 columnas */
       /* Distancia calculada para que entren los puestos y las 9 columnas (de x = -1.4 a 9.8) */
-      camera.fov = 40;
+      camera.fov = 40; const enc = encuadre();
+      if (enc) { objetivo.set(...enc.mira); camera.position.set(...enc.ojo); scene.fog.near = Math.max(22, enc.D + 10); scene.fog.far = scene.fog.near + 26; } else {
       const D = Math.max(11.5, 6.1 / (Math.tan(20 * Math.PI / 180) * asp));
       const zc = asp < 1 ? 1.4 : 2.2;   /* en pantallas altas se mira más al fondo: el huerto baja y queda centrado */
       objetivo.set(4.2, 0, zc);
       scene.fog.near = Math.max(22, D + 8); scene.fog.far = scene.fog.near + 26;   /* en celular la cámara está lejos: la bruma no debe cubrir el huerto */
-      camera.position.set(4.2, 0.74 * D, zc + 0.67 * D);
+      camera.position.set(4.2, 0.74 * D, zc + 0.67 * D); }
     }
     if (sacudir > 0) camera.position.x += (Math.random() - 0.5) * sacudir * 0.5, camera.position.y += (Math.random() - 0.5) * sacudir * 0.5;
     camera.updateProjectionMatrix(); camera.lookAt(objetivo);
@@ -376,12 +402,13 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       if (u.estaba !== abierto) { u.pinta(abierto); u.estaba = abierto; }
       u.escoba.visible = !!(e.escobas && e.escobas[f] === true);
     });
-    vivos.forEach(m => { m.userData.visto = false; });
+    vivos.forEach(m => { m.userData.visto = false; }); const cara = giroCara();
+    if (modoPortada || !encuadre()) { puestos.forEach(p => { p.position.x = -0.75; }); } else puestos.forEach(p => { p.position.x = cara ? -1.1 : -0.75; });   /* en vertical los toldos no tapan la primera columna */
 
     /* Verduras */
     (e.inst || []).forEach(i => {
       const m = obtener(i, () => crearVerdura(i.tipo)), u = m.userData;
-      m.position.set(i.c + 0.5, 0.08, i.f + 0.5);
+      m.position.set(i.c + 0.5, 0.08, i.f + 0.5); u.giro0 ??= m.rotation.y; m.rotation.y = u.giro0 + cara;
       const cada = e.cada && e.cada[i.tipo], blanco = cada && i.tipo !== 'taller' && i.tipo !== 'lechuga' && (e.alzas || []).some(a => (a.f === i.f || (i.tipo === 'tomate' && Math.abs(a.f - i.f) === 1)) && a.x > i.c + 0.3 && a.x < COLS + 0.3);
       movi.verdura(m, i, t, dt, blanco ? Math.max(0, Math.min(1, ((i.carga || 0) - cada + 0.28) / 0.28)) : 0);
       if (i.tipo === 'rabano') { const l = Math.min(1, (i.carga || 0) / 9); m.position.y -= 0.26 * (1 - Math.max(0, l * 6 - 5)); if (l >= 1) u.cuerpo.rotation.z += Math.sin(t / 90) * 0.03; }   /* sale de la tierra cuando está listo */
@@ -393,7 +420,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     /* Monstruos */
     (e.alzas || []).forEach(a => {
       const m = obtener(a, () => crearMonstruo(a.tipo)), u = m.userData;
-      m.position.set(a.x, 0.08, a.f + 0.5);
+      m.position.set(a.x, 0.08, a.f + 0.5); u.giro0 ??= m.rotation.y; m.rotation.y = u.giro0 + cara;
       movi.monstruo(m, a, t, dt); if (a.alto) { m.position.y += a.alto; u.cuerpo.rotation.z = Math.sin(t / 260 + a.id) * 0.16; } if (a.giro) u.cuerpo.rotation.z += a.giro;
       const abre = a.mordiendo ? (0.5 + 0.5 * Math.sin(t / 70)) : 0.2;
       u.boca.scale.set(1, 1 + abre * 1.6, 1);
@@ -420,8 +447,10 @@ export function crearEscena(canvas, { FILAS, COLS }) {
     /* Avisos de entrada */
     avisos.forEach((s, f) => { s.visible = !!(e.avisos && e.avisos.includes(f)); s.position.y = 0.75 + Math.sin(t / 180) * 0.08; });
 
+    /* Zanahoria: las verduras que ayuda quedan sobre una casilla dorada y con un «x2» encima */
+    const ayuda = e.impulsadas || []; dobles.forEach((d, k) => { const i = ayuda[k]; d.g.visible = !!i; if (i) { d.g.position.set(i.c + 0.5, 0.1, i.f + 0.5); d.piso.material.opacity = 0.3 + 0.14 * Math.sin(t / 260); d.s.position.set(cara ? 0.1 : 0.3, 0.92 + Math.sin(t / 260 + k) * 0.03, cara ? 0.3 : 0.1); } });
     /* Vista previa */
-    const pv = e.previa;
+    const pv = e.previa; alcance.visible = !!(pv && pv.tipo === 'zanahoria' && pv.ok); if (alcance.visible) alcance.position.set(pv.c + 0.5, 0.11, pv.f + 0.5);
     resalte.visible = !!pv;
     if (pv) {
       resalte.position.set(pv.c + 0.5, 0.1, pv.f + 0.5);
@@ -433,7 +462,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
           fantasma.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.5; o.castShadow = false; } });
           scene.add(fantasma);
         }
-        fantasma.visible = true; fantasma.position.set(pv.c + 0.5, 0.08, pv.f + 0.5);
+        fantasma.visible = true; fantasma.position.set(pv.c + 0.5, 0.08, pv.f + 0.5); fantasma.userData.giro0 ??= fantasma.rotation.y; fantasma.rotation.y = fantasma.userData.giro0 + cara;
       } else if (fantasma) fantasma.visible = false;
     } else if (fantasma) fantasma.visible = false;
 
@@ -458,7 +487,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   function estallar(x, f, tipo) { const z = f + 0.5, fx = movi.fx, c = tipo === 'cebolla'; if (movi.ef(c ? 'cebolla' : 'rabano', x, 0.4, z, c ? 0.44 : 0.5)) return; fx.fogonazo(x, 0.5, z, c ? '#e6b8ff' : '#ffd0de', c ? 2.4 : 1.4); fx.estallido(x, 0.45, z, c ? '#c98cff' : '#ff5a8a', c ? 34 : 22, c ? 1.3 : 1, { color2: c ? '#bfeaff' : '#fff0a8', tam: 0.26 }); fx.onda(x, 0.14, z, c ? '#bfeaff' : '#ff8ab0', { radio: c ? 3.4 : 1.6, vida: 0.6 }); chispear(x, f, c ? '#d9b3ff' : '#8a5a32', 14, 1.4); }
   function curar(x, f, x2, f2) { const fx = movi.fx; for (let k = 0; k < 7; k++) { const p = k / 6; fx.luz(x + (x2 - x) * p, 0.6 + Math.sin(p * Math.PI) * 0.35, f + 0.5 + (f2 - f) * p, k % 2 ? '#9dff8a' : '#ff9ab0', { vy: 0.5, tam: 0.2, vida: 0.5 + p * 0.25 }); } if (!movi.ef('cura', x2, 0.3, f2 + 0.6, 0.5)) fx.onda(x2, 0.14, f2 + 0.5, '#9dff8a', { radio: 0.9, vida: 0.5 }); }
   /* Dónde pone la cámara el juego, para que las escenas empiecen y terminen ahí */
-  const vistaJuego = () => { const D = Math.max(11.5, 6.1 / (Math.tan(20 * Math.PI / 180) * camera.aspect)), zc = camera.aspect < 1 ? 1.4 : 2.2; return { ojo: [4.2, 0.74 * D, zc + 0.67 * D], mira: [4.2, 0, zc], fov: camera.aspect < 1 ? 25 : 40 }; };
+  const vistaJuego = () => { const v = encuadre(); if (v) return { ojo: v.ojo, mira: v.mira, fov: camera.aspect < 1 ? 25 : 40 }; const D = Math.max(11.5, 6.1 / (Math.tan(20 * Math.PI / 180) * camera.aspect)), zc = camera.aspect < 1 ? 1.4 : 2.2; return { ojo: [4.2, 0.74 * D, zc + 0.67 * D], mira: [4.2, 0, zc], fov: camera.aspect < 1 ? 25 : 40 }; };
   const cine = crearCine({ scene, movi, cargar, hay, modelo, vistaJuego, chispear });
   /* quieto(): cuándo se puede arrancar sin que se note */
   async function conEfk(quieto) { while (!listo) await new Promise(r => setTimeout(r, 300)); movi.ponEfk(await crearEfk({ renderer, camera, quieto: () => modoPortada || quieto(), activo: () => movi.fx.potencia > 0.5, nombres: ['tiro_sol', 'golpe_sol', 'planta', 'vence', 'cosecha', 'tiro_frio', 'golpe_frio', 'tiro_tomate', 'rabano', 'cebolla', 'cura', 'barre', 'fuego_oro', 'fuego_verde', 'fuego_rosa'] })); return !!movi.efk; }

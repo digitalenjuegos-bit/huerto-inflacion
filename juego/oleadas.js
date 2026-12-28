@@ -21,18 +21,20 @@ export function decide(T, q, g, { fija = 0, tope = LARGA } = {}) {
   const olas = 1 + Math.ceil(q / Math.max(1, Math.min(JUNTAS, g))), toca = (T - q * LEE) / olas - PAUSA;
   return { ola: true, dura: Math.round(Math.min(T, Math.max(CORTA, Math.min(fija || tope, toca)))) };
 }
+/* La partida abre con una oleada de práctica, sin pregunta: esto dura */
+export const apertura = dura => dura >= 480 ? 60 : CORTA;
 /* La partida completa de quien lee a ritmo normal. Su oleada más larga es el tope para todos: responder rápido no trae oleadas más pesadas */
 export function plan(dura, preguntas, fija = 0, lee = LEE, tope = LARGA) {
-  let T = dura, g = 0, fin = 0; const olas = [];
+  let T = dura - apertura(dura) - PAUSA, g = 0, fin = 0;   /* «olas» no cuenta la de apertura */ const olas = [];
   for (let q = preguntas - 1; q >= 0; q--) { T -= lee; g++; const d = decide(T, q, g, { fija, tope }); if (d.ola) { olas.push({ g, dura: d.dura }); fin = dura - T + d.dura; T -= d.dura + PAUSA; g = 0; } }
   return { olas, fin, sobra: Math.round(T), sinOla: g, tope: olas.length ? Math.max(...olas.map(o => o.dura)) : CORTA };
 }
 /* Los monstruos de una oleada. avance 0..1 según las preguntas; dif = { extra }; extra = los que llegan por respuestas falladas.
    Las oleadas largas vienen en hordas, con un respiro entre una y otra */
-export function armar({ dura, avance, n, dif = { extra: 0 }, extra = 0, ultima = false, primera = false, filas = 5 }) {
+export function armar({ dura, avance, n, dif = { extra: 0 }, extra = 0, ultima = false, primera = false, refuerzo = 0, filas = 5 }) {
   if (primera) return practica(dura, dif.extra + extra);
   const V = Math.max(8, dura - AVISO - COLA), cada = 5.6 - avance * 2.1 - dif.extra * 0.6;
-  const total = Math.max(2, 1 + Math.floor(V / cada)) + dif.extra + extra, hordas = total > 9 ? Math.min(4, Math.round(total / 6)) : 1, por = Math.ceil(total / hordas);
+  const total = Math.round((Math.max(2, 1 + Math.floor(V / cada)) + dif.extra) * (1 + refuerzo)) + extra, hordas = total > 9 ? Math.min(4, Math.round(total / 6)) : 1, por = Math.ceil(total / hordas);
   const RESPIRO = 3, paso = Math.max(0.8, (V - (hordas - 1) * RESPIRO) / Math.max(1, total - 1)), l = [];
   for (let k = 0; k < total; k++) {
     const r = (k * 37 + n * 13) % 10, abre = k > 0 && k % por === 0, cierra = ultima && k >= total - 3;   /* la última oleada cierra con una avalancha */
@@ -41,6 +43,9 @@ export function armar({ dura, avance, n, dif = { extra: 0 }, extra = 0, ultima =
   }
   return l;
 }
+/* Cuánto se refuerzan los monstruos según el huerto (0 a 1): nada con pocas verduras o con puestos cerrados; todo con un huerto lleno y los cinco puestos.
+   Así la partida sigue siendo un reto para quien juega bien sin castigar a quien va perdiendo */
+export const presion = (verduras, puestos) => Math.max(0, Math.min(1, (verduras - 7) / 13)) * (puestos >= 5 ? 1 : puestos === 4 ? 0.5 : 0);
 /* La primera oleada es para aprender: más tiempo para plantar, menos monstruos y solo por las tres calles del centro */
 function practica(dura, extra) {
   const V = Math.max(6, dura - PRIMERO - COLA), total = Math.min(6, 2 + Math.floor(V / 12)) + extra, paso = Math.max(1.5, V / Math.max(1, total - 1));
@@ -53,6 +58,6 @@ export const abiertasEn = (hechas, olas) => olas <= 1 ? 9 : Math.min(9, 3 + hech
 export function explica(dura, preguntas, fija) {
   const p = plan(dura, preguntas, fija), n = p.olas.length, junta = Math.max(0, ...p.olas.map(o => o.g)), s = p.tope;
   const media = s < 60 ? s + ' segundos' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '');
-  return 'La partida dura como máximo ' + Math.round(dura / 60) + ' minutos. Con ' + preguntas + (preguntas === 1 ? ' pregunta hay ' : ' preguntas hay ') + (n === 1 ? '1 oleada' : 'unas ' + n + ' oleadas') + ' de hasta ' + media +
+  return 'La partida dura como máximo ' + Math.round(dura / 60) + ' minutos. Empieza con una oleada de práctica, sin pregunta. Después, con ' + preguntas + (preguntas === 1 ? ' pregunta hay ' : ' preguntas hay ') + (n === 1 ? '1 oleada' : 'unas ' + n + ' oleadas') + ' de hasta ' + media +
     (junta > 1 ? ', con ' + junta + ' preguntas antes de cada una' : ', una por pregunta') + '. Las preguntas que falten al acabarse el reloj se responden después, sin oleadas: el reloj no baja la nota.' + (p.sobra < -5 || p.sinOla ? ' Son muchas preguntas para este tiempo: con más minutos o menos preguntas se juega mejor.' : '');
 }

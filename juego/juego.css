@@ -163,3 +163,7 @@ body.en-final #mmEscena { display: none; }
 .mm-guia.abajo span { top: -48px; transform: scaleY(-1); animation-name: mmManoAbajo; }
 @keyframes mmMano { to { transform: translateY(10px); } } @keyframes mmManoAbajo { from { transform: scaleY(-1); } to { transform: translateY(-10px) scaleY(-1); } }
 @media (prefers-reduced-motion: reduce) { .mm-guia span { animation: none; } }
+
+@media (max-width: 600px) { .mm-aviso { width: max-content; max-width: 94vw; box-sizing: border-box; } }
+@media (max-width: 600px), (max-height: 480px) { .mm-carta .mm-ic[data-costo]::after { right: -9px; } .mm-barra-ol { opacity: .8; } }
+@media (max-width: 380px) { .mm-top { gap: 5px; padding-left: 8px; padding-right: 8px; font-size: 12px; } }
