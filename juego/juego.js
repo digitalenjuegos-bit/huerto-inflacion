@@ -20,7 +20,8 @@ import { avisoPlazo } from '../base/tareas.js';
 import { tableroSala, tarjetaSala, textoFin, textoCerrada } from '../base/sala-hud.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, alternarMudo, estaMudo, callarEscena } from './sonido.js';
-import { oirSala, nivelSala, sonidoSala } from './musica.js';
+import { oirSala, nivelSala, sonidoSala, musicaSala } from './musica.js';
+import { musicaFase, oidoMusica } from './musica-juego.js';
 import { crearEscena } from './escena3d.js';
 import { segundos, decide, plan, armar, porOleada, abiertasEn, APENAS, PRIMERO } from './oleadas.js';
 
@@ -435,7 +436,7 @@ function cerrarPartida(porHora) {
   if (terminado || cerrada) return;
   capa.hidden = true;
   if (respondidas.size >= N) { finalizar(true); return; }
-  vel.interrumpir(); guardar(); cerrada = true; corriendo = false;
+  vel.interrumpir(); guardar(); cerrada = true; corriendo = false; ambientar();
   if (porHora && sesion.tarea) avisoPlazo(respondidas.size, N); else if (porHora) avisoTiempo(respondidas.size, N); else { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); }
 }
 function iniciarSala() {
@@ -482,6 +483,14 @@ async function finalizar(directo) {   /* directo: se cerró la clase o la sala; 
   if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(tablero.fin || s, sala); if (t) $('final').append(t); }).catch(() => {});
 }
 
+/* Música por fase: Mercado en la pregunta, Desafío en las primeras oleadas, A toda marcha desde la mitad y Duelo final en la última o en el último minuto */
+const oirDesde = performance.now() + (comun ? 10000 : 0);   /* en la sala espera la orden del docente antes de poner la propia */
+function ambientar() {
+  const callada = pausado || mirando || cine || cerrada || terminado || document.hidden || musicaSala() || performance.now() < oirDesde, pelea = st.fase === 'oleada' && capa.hidden;
+  const tema = !pelea ? 'mercado' : st.oleada === N || quedan() <= 60 ? 'd3' : st.oleada > N / 2 ? 'd2' : 'd1';
+  musicaFase(tema, callada ? 0 : pelea ? 1 : 0.5);
+}
+
 /* ══════════ Bucle ══════════ */
 let ultimo = performance.now(), corriendo = true, acum = 0, refrescoBarra = 0;
 const PASO = 1 / 60;
@@ -498,7 +507,7 @@ function cuadro(now) {
     }
     if (now - refrescoBarra > 250) { refrescoBarra = now; document.querySelectorAll('.mm-carta[data-tipo]').forEach(b => { const k = b.dataset.tipo; b.style.setProperty('--rec', recargas[k] > 0 ? recargas[k] / INST[k].recarga : 0); b.classList.toggle('recarga', recargas[k] > 0); b.classList.toggle('caro', st.monedas < INST[k].costo); }); }
   }
-  barraOleada(); nivelSala(pausado ? 0 : capa.hidden ? 1 : 0.5);
+  ambientar(); barraOleada(); nivelSala(pausado ? 0 : capa.hidden ? 1 : 0.5);
   const escena = cine ? E3.cine.cuadro(pausado || mirando ? 0 : dt) : null; if (cine && !escena) cortarCine();
   const senal = E3 ? guiar() : null;
   if (escena) E3.render(escena, now);
@@ -507,7 +516,7 @@ function cuadro(now) {
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) cortarCine(); else ultimo = performance.now(); });
+document.addEventListener('visibilitychange', () => { ambientar(); if (document.hidden) cortarCine(); else ultimo = performance.now(); });
 
 /* ══════════ Arranque y reanudar ══════════ */
 hud(); iniciarSala();
@@ -521,4 +530,4 @@ if (st.fase === 'oleada' || st.fase === 'listo') {
 } else if (!respondidas.size && !sesion.estadoGuardado && !(comun && pasado() > 20)) verCine(ev => E3.cine.entrada(ev)).then(() => { if (!cerrada && !terminado) siguiente(); });   /* partida nueva; quien llega tarde a la sala va directo a la pregunta */
 else siguiente();
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__mm = { get cine() { return cine; }, verCine, cortarCine, get musica() { return sonidoSala(); }, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, abiertas, abierta, guia, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
+window.__mm = { get cine() { return cine; }, verCine, cortarCine, get musica() { return sonidoSala(); }, oidoMusica, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, abiertas, abierta, guia, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
