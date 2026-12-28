@@ -464,7 +464,7 @@ function iniciarSala() {
   sala.alCambiar(s => { if (!comun || !s || s.id !== sala.id || !s.dura || s.dura === DURA || st.agotado || terminado) return; const d = Math.round((s.dura - DURA) / 60); DURA = s.dura; TOPE = plan(DURA, N, FIJA).tope;
     if (quedan() > 60) st.aviso60 = false; if (d) avisar('Tu docente cambió el tiempo: ' + (d > 0 ? '+' : '−') + Math.abs(d) + (Math.abs(d) === 1 ? ' minuto.' : ' minutos.'), 4000); });
   /* El podio sale unos segundos después del reloj. A quien todavía responde se le muestra al terminar, cuando su nota ya se guardó */
-  const alFinal = Object.assign(Object.create(sala), { alPodio: f => sala.alPodio(async (js, yo) => { while (cine || ((st.agotado || quedan() <= 0) && !terminado && !cerrada)) await new Promise(r => setTimeout(r, 250)); f(js, yo); }) });
+  const alFinal = Object.assign(Object.create(sala), { alPodio: f => sala.alPodio(async (js, yo) => { cortarCine(); while (cine || ((st.agotado || quedan() <= 0) && !terminado && !cerrada)) await new Promise(r => setTimeout(r, 250)); f(js, yo); }) });
   podioEnJuego({ sala: alFinal, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel: vel, jugando: () => !terminado && !cerrada, ocupado: () => !capa.hidden || cine,
     alAbrir() { mirando = true; }, alCerrar() { mirando = false; ultimo = performance.now(); } });
 }
