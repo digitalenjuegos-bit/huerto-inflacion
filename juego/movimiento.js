@@ -56,5 +56,5 @@ export function crearMovimiento(scene, renderer, camera) {
   function barre(b, dt) { if (efk && fx.potencia > 0.5) { guias.push({ id: b, n: 'barre', x: b.x - 0.1, y: 0.45, z: b.f + 0.5, giro: Math.PI / 2, esc: 0.55 }); return; } for (let k = 0; k < 2; k++) fx.luz(b.x - 0.2, 0.15 + fx.azar() * 0.8, b.f + 0.25 + fx.azar() * 0.5, fx.azar() < 0.5 ? '#fff0b8' : '#ffffff', { vx: -2 - fx.azar() * 2, vy: 0.6, tam: 0.26, vida: 0.45 }); if (Math.floor(b.x) !== b.onda) { b.onda = Math.floor(b.x); fx.onda(b.x, 0.13, b.f + 0.5, '#fff0b8', { radio: 0.9, vida: 0.4 }); } }
   /* Llamar justo después de renderer.render */
   function encima(dt) { if (efk) { efk.siguen(guias); efk.cuadro(dt); } guias = []; }
-  return { fx, ef, encima, ponEfk: q => { efk = q; }, get efk() { return efk; }, impulso, barre, verdura, monstruo, tiro, despedir, cerrar, get cayendo() { return cayendo.length; } };
+  return { fx, ef, encima, guia: q => { if (!efk || fx.potencia <= 0.5) return false; guias.push(q); return true; }, ponEfk: q => { efk = q; }, get efk() { return efk; }, impulso, barre, verdura, monstruo, tiro, despedir, cerrar, get cayendo() { return cayendo.length; } };
 }

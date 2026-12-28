@@ -24,6 +24,8 @@ body.en-final #mmEscena { display: none; }
 /* ── HUD ── */
 #juego { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #juego > * { pointer-events: auto; }
+/* Los letreros no reciben clics: el cartel de la oleada, ya invisible, no dejaba plantar en las calles de arriba. */
+#juego > .mm-cartel, #juego > .mm-textos, #juego > .mm-aviso, #juego > .mm-barra-ol { pointer-events: none; }
 .mm-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 16px; align-items: center; white-space: nowrap;
   background: rgba(255,255,255,.93); border-radius: 30px; padding: 8px 18px; font: 700 15px var(--ev-fuente); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
 .mm-monedas b { color: #b07a12; font-size: 18px; }
@@ -145,3 +147,11 @@ body.en-final #mmEscena { display: none; }
 @media (prefers-reduced-motion: no-preference) { .mm-reloj.poco b { animation: mmPoco 1s ease-in-out infinite; } @keyframes mmPoco { 50% { transform: scale(1.14); } } }
 @media (max-width: 900px) { .mm-top .mm-preg { display: none; } }
 @media (max-width: 600px) { .mm-reloj b, .mm-monedas b { font-size: 15px; } .mm-top { gap: 7px; } }
+
+/* Escenas de entrada y final: bandas de cine, texto y SALTAR */
+.en-cine #juego > *:not(#mmCine):not(#mmSaltar), .en-cine .sala-chip, .en-cine .mm-textos { visibility: hidden !important; }
+.en-cine #juego::before, .en-cine #juego::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #1d1236; z-index: 8; pointer-events: none; animation: mmBanda .4s ease-out; } .en-cine #juego::before { top: 0; } .en-cine #juego::after { bottom: 0; }
+@keyframes mmBanda { from { height: 0; } }
+.mm-cine { display: none; } .en-cine .mm-cine { display: block; position: fixed; left: 50%; bottom: calc(9vh + 14px); transform: translateX(-50%); width: min(92vw, 900px); text-align: center; font: 900 clamp(20px, 3.4vw, 40px) var(--ev-fuente); color: #fff; text-shadow: 0 3px 0 #4e2780, 0 0 14px rgba(29,18,54,.75), 0 0 4px #4e2780; z-index: 9; pointer-events: none; } .mm-cine.show { animation: mmDice .35s ease-out; } @keyframes mmDice { from { opacity: 0; transform: translateX(-50%) translateY(14px); } }
+#mmSaltar { position: fixed; right: 14px; bottom: calc((9vh - 36px) / 2); z-index: 10; } #mmSaltar[hidden] { display: none; }
+@media (max-width: 600px) { .en-cine .mm-cine { bottom: calc(9vh + 26px); } }

@@ -16,6 +16,7 @@ import { crearMovimiento } from './movimiento.js';
 import { crearEfk } from './efk.js';
 import { crearAmbiente } from './ambiente.js';
 import { cargar, hay, modelo, MAT } from './modelos3d.js';
+import { crearCine } from './cine.js';
 
 export function crearEscena(canvas, { FILAS, COLS }) {
   let renderer;
@@ -300,10 +301,13 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   /* ══════════ Cámara ══════════ */
   let modoPortada = false, sacudir = 0;
   const objetivo = new THREE.Vector3();
-  function ubicarCamara(t) {
-    const asp = camera.aspect;
+  function ubicarCamara(t, toma) {
+    const asp = camera.aspect; camera.near = 0.1;
     if (!modoPortada && camera.view && camera.view.enabled) camera.clearViewOffset();
-    if (modoPortada) {
+    if (toma) {   /* escena de cine: { ojo, mira, fov } */
+      camera.fov = asp < 1 ? Math.min(80, toma.fov * 1.6) : toma.fov; camera.position.set(...toma.ojo); objetivo.set(...toma.mira); camera.near = Math.max(2, toma.cerca || 0);   /* sin aves ni hojas pegadas al lente */
+      scene.fog.near = Math.max(22, camera.position.distanceTo(objetivo) + 8); scene.fog.far = scene.fog.near + 26;
+    } else if (modoPortada) {
       const ancha = asp > 1.15, giro = Math.sin(t / 6000) * 0.6;
       /* Cámara baja y cerca, mirando un poco hacia arriba: los personajes quedan grandes en la franja de abajo */
       /* Que entren ~7 casillas a lo ancho, sea cual sea la forma de la pantalla */
@@ -382,14 +386,15 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       movi.verdura(m, i, t, dt, blanco ? Math.max(0, Math.min(1, ((i.carga || 0) - cada + 0.28) / 0.28)) : 0);
       if (i.tipo === 'rabano') { const l = Math.min(1, (i.carga || 0) / 9); m.position.y -= 0.26 * (1 - Math.max(0, l * 6 - 5)); if (l >= 1) u.cuerpo.rotation.z += Math.sin(t / 90) * 0.03; }   /* sale de la tierra cuando está listo */
       if (i.tipo === 'cebolla') { const l = Math.min(1, (i.carga || 0) / 1.3); u.cuerpo.scale.multiplyScalar(1 + l * 0.22 + Math.sin(t / 35) * 0.05 * l); }
-      if (i.tipo === 'zanahoria') movi.impulso(i, e.inst, t);
+      if (i.alto) m.position.y += i.alto; if (i.crece != null) m.scale.setScalar(Math.max(0.001, i.crece));   /* solo en las escenas de cine */
+      if (i.tipo === 'zanahoria' && !e.toma) movi.impulso(i, e.inst, t);
       if (u.moneda) { const s = (t / 700 + i.c * 0.3) % 1; u.moneda.position.y = 0.62 + s * 0.3; u.moneda.rotation[u.gira || 'z'] = t / (u.gira ? 450 : 200); u.moneda.visible = s < 0.85; }
     });
     /* Monstruos */
     (e.alzas || []).forEach(a => {
       const m = obtener(a, () => crearMonstruo(a.tipo)), u = m.userData;
       m.position.set(a.x, 0.08, a.f + 0.5);
-      movi.monstruo(m, a, t, dt);
+      movi.monstruo(m, a, t, dt); if (a.alto) { m.position.y += a.alto; u.cuerpo.rotation.z = Math.sin(t / 260 + a.id) * 0.16; } if (a.giro) u.cuerpo.rotation.z += a.giro;
       const abre = a.mordiendo ? (0.5 + 0.5 * Math.sin(t / 70)) : 0.2;
       u.boca.scale.set(1, 1 + abre * 1.6, 1);
       u.matCuerpo.color.set(a.lentoT > 0 ? '#9fd9ee' : u.c1);
@@ -439,7 +444,7 @@ export function crearEscena(canvas, { FILAS, COLS }) {
       if (c.position.y < 0.1) { c.position.y = 0.1; u.vy *= -0.3; }
       if (u.t > u.vida) { scene.remove(c); chispas.splice(k, 1); }
     }
-    ubicarCamara(t);
+    ubicarCamara(t, e.toma);
     for (let k = textos.length - 1; k >= 0; k--) {
       const o = textos[k]; o.t += dt;
       const p = aPantalla(o.x, o.f, 0.9 + o.t * 0.5);
@@ -452,7 +457,10 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   /* Golpe único del Rábano (chispas) y de la Cebolla (frío en 3 calles); curación de la Lechuga */
   function estallar(x, f, tipo) { const z = f + 0.5, fx = movi.fx, c = tipo === 'cebolla'; if (movi.ef(c ? 'cebolla' : 'rabano', x, 0.4, z, c ? 0.44 : 0.5)) return; fx.fogonazo(x, 0.5, z, c ? '#e6b8ff' : '#ffd0de', c ? 2.4 : 1.4); fx.estallido(x, 0.45, z, c ? '#c98cff' : '#ff5a8a', c ? 34 : 22, c ? 1.3 : 1, { color2: c ? '#bfeaff' : '#fff0a8', tam: 0.26 }); fx.onda(x, 0.14, z, c ? '#bfeaff' : '#ff8ab0', { radio: c ? 3.4 : 1.6, vida: 0.6 }); chispear(x, f, c ? '#d9b3ff' : '#8a5a32', 14, 1.4); }
   function curar(x, f, x2, f2) { const fx = movi.fx; for (let k = 0; k < 7; k++) { const p = k / 6; fx.luz(x + (x2 - x) * p, 0.6 + Math.sin(p * Math.PI) * 0.35, f + 0.5 + (f2 - f) * p, k % 2 ? '#9dff8a' : '#ff9ab0', { vy: 0.5, tam: 0.2, vida: 0.5 + p * 0.25 }); } if (!movi.ef('cura', x2, 0.3, f2 + 0.6, 0.5)) fx.onda(x2, 0.14, f2 + 0.5, '#9dff8a', { radio: 0.9, vida: 0.5 }); }
+  /* Dónde pone la cámara el juego, para que las escenas empiecen y terminen ahí */
+  const vistaJuego = () => { const D = Math.max(11.5, 6.1 / (Math.tan(20 * Math.PI / 180) * camera.aspect)), zc = camera.aspect < 1 ? 1.4 : 2.2; return { ojo: [4.2, 0.74 * D, zc + 0.67 * D], mira: [4.2, 0, zc], fov: camera.aspect < 1 ? 25 : 40 }; };
+  const cine = crearCine({ scene, movi, cargar, hay, modelo, vistaJuego, chispear });
   /* quieto(): cuándo se puede arrancar sin que se note */
   async function conEfk(quieto) { while (!listo) await new Promise(r => setTimeout(r, 300)); movi.ponEfk(await crearEfk({ renderer, camera, quieto: () => modoPortada || quieto(), activo: () => movi.fx.potencia > 0.5, nombres: ['tiro_sol', 'golpe_sol', 'planta', 'vence', 'cosecha', 'tiro_frio', 'golpe_frio', 'tiro_tomate', 'rabano', 'cebolla', 'cura', 'barre', 'fuego_oro', 'fuego_verde', 'fuego_rosa'] })); return !!movi.efk; }
-  return { conEfk, estallar, curar, render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
+  return { cine, conEfk, estallar, curar, render, movi, ambiente, get info() { return renderer.info.render; }, celdaEn, aPantalla, chispear, texto, redimensionar, get camara() { return camera; } };
 }
