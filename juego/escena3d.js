@@ -278,6 +278,8 @@ export function crearEscena(canvas, { FILAS, COLS }) {
   const texDoble = (() => { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#ff8a1f'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(5, 5, 86, 54, 24) : g.rect(5, 5, 86, 54); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '900 38px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('x2', 48, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const planoOro = op => { const m = malla(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: op, depthWrite: false }), [0, 0, 0], [1], false); m.rotation.x = -Math.PI / 2; return m; };
   const dobles = Array.from({ length: 30 }, () => { const g = new THREE.Group(), piso = planoOro(0.35), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texDoble, depthTest: false })); s.scale.set(0.36, 0.24, 1); s.renderOrder = 3; g.add(piso, s); g.visible = false; scene.add(g); return { g, piso, s }; });
+  /* Barra de tiempo sobre cada Zanahoria: se vacía y se pone roja al final */
+  const barras = Array.from({ length: 8 }, () => { const g = new THREE.Group(), hace = (c, o) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthTest: false })); s.renderOrder = o; return s; }, fondo = hace('#2b1d12', 3), nivel = hace('#7be04a', 4); fondo.scale.set(0.66, 0.14, 1); g.add(fondo, nivel); g.visible = false; scene.add(g); return { g, nivel }; });
   const alcance = planoOro(0.28); alcance.scale.set(3.1, 3.1, 1); alcance.visible = false; scene.add(alcance);
 
   /* ══════════ Objetos que cambian (verduras, monstruos, tiros, escobas) ══════════ */
@@ -449,6 +451,8 @@ export function crearEscena(canvas, { FILAS, COLS }) {
 
     /* Zanahoria: las verduras que ayuda quedan sobre una casilla dorada y con un «x2» encima */
     const ayuda = e.impulsadas || []; dobles.forEach((d, k) => { const i = ayuda[k]; d.g.visible = !!i; if (i) { d.g.position.set(i.c + 0.5, 0.1, i.f + 0.5); d.piso.material.opacity = 0.3 + 0.14 * Math.sin(t / 260); d.s.position.set(cara ? 0.1 : 0.3, 0.92 + Math.sin(t / 260 + k) * 0.03, cara ? 0.3 : 0.1); } });
+    const zan = e.toma || !e.duraZan ? [] : (e.inst || []).filter(i => i.tipo === 'zanahoria');
+    barras.forEach((b, k) => { const i = zan[k]; b.g.visible = !!i; if (i) { const q = Math.max(0.02, 1 - (i.carga || 0) / e.duraZan); b.g.position.set(i.c + 0.5, 1.02, i.f + 0.5); b.nivel.scale.set(0.6 * q, 0.09, 1); b.nivel.material.color.set(q < 0.25 ? '#ff4b36' : '#7be04a'); } });
     /* Vista previa */
     const pv = e.previa; alcance.visible = !!(pv && pv.tipo === 'zanahoria' && pv.ok); if (alcance.visible) alcance.position.set(pv.c + 0.5, 0.11, pv.f + 0.5);
     resalte.visible = !!pv;

@@ -36,12 +36,12 @@ const INST = {
   muro:   { nombre: 'Papa Reserva', icono: '🥔', costo: 50, vida: 18, recarga: 10, desc: 'Aguanta y frena' },
   ancla:  { nombre: 'Coliflor Ancla', icono: '🥦', costo: 150, vida: 5, cada: 2, recarga: 12, desc: 'Congela precios' },
   rabano:    { nombre: 'Rábano Previsión', icono: '🌱', costo: 25, vida: 3, recarga: 8, listo: 9, dano: 14, desc: 'Trampa: tarda 9 s' },
-  zanahoria: { nombre: 'Zanahoria Productividad', icono: '🥕', costo: 75, vida: 5, recarga: 10, desc: 'Vecinas al doble' },
+  zanahoria: { nombre: 'Zanahoria Productividad', icono: '🥕', costo: 75, vida: 5, recarga: 30, dura: 20, desc: 'Vecinas x2, 20 s' },
   lechuga:   { nombre: 'Lechuga Subsidio', icono: '🥬', costo: 75, vida: 6, cada: 3, recarga: 10, cura: 2, gasto: 5, desc: 'Cura, gasta 5' },
   cebolla:   { nombre: 'Cebolla Tasa', icono: '🧅', costo: 125, vida: 6, recarga: 22, listo: 1.3, dano: 8, desc: 'Estalla y enfría' },
   tomate:    { nombre: 'Tomate Competencia', icono: '🍅', costo: 200, vida: 5, cada: 2, recarga: 12, desc: 'Dispara a 3 calles' }
 };
-const IMPULSO = 2;   /* junto a una Zanahoria, las demás trabajan el doble de rápido (no se acumula) */
+const IMPULSO = 2;   /* junto a una Zanahoria, las demás trabajan el doble de rápido (no se acumula) durante INST.zanahoria.dura segundos de oleada; después se va y deja libre la casilla */
 const ORDEN = ['taller', 'torre', 'muro', 'ancla', 'rabano', 'zanahoria', 'lechuga', 'cebolla', 'tomate'], CADA = Object.fromEntries(ORDEN.map(k => [k, INST[k].cada]));
 /* Monstruos de la inflación: diseños propios (blobs con cuernos de etiqueta de precio) */
 const ALZAS = {
@@ -225,6 +225,7 @@ function paso(dt) {
       if (i.tipo === 'cebolla' && i.carga >= d.listo) golpear(i, alzas.filter(a => a.vida > 0 && Math.abs(a.f - i.f) <= 1 && Math.abs(a.x - i.c - 0.5) <= 1.6), true);
       return;
     }
+    if (d.dura) { i.carga = (i.carga || 0) + dt; return; }   /* Zanahoria: su impulso se gasta con el tiempo */
     if (!d.cada) return;
     i.carga = (i.carga || 0) + dt * (zanahorias.some(z => cerca(z, i)) ? IMPULSO : 1);
     if (i.tipo === 'lechuga') {   /* cada curación sale del presupuesto */
@@ -243,6 +244,8 @@ function paso(dt) {
       i.carga = 0; tiros.push({ f: i.f, x: i.c + 0.75, ancla: i.tipo === 'ancla' }); sonar.disparo();
     }
   });
+  const gastadas = st.inst.filter(i => INST[i.tipo].dura && i.carga >= INST[i.tipo].dura);
+  if (gastadas.length) { st.inst = st.inst.filter(i => !gastadas.includes(i)); gastadas.forEach(i => { chispear(i.c + 0.5, i.f, '#ff8a1f', 14); if (E3) E3.texto(i.c + 0.5, i.f, 'Se acabó el impulso'); }); hud(); }
   /* Tiros */
   tiros.forEach(b => {
     b.x += 5 * dt;
@@ -391,7 +394,7 @@ canvas.addEventListener('pointerdown', e => {
   chispear(c + 0.5, f, '#8a5a32', 10, 0.7); sonar.poner(); guardar(); hud();
   const cal = sel === 'taller' ? st.inst.filter(i => i.tipo === 'taller').length : 0;
   if (cal > 2) avisar('Rendimientos decrecientes: con ' + cal + ' Calabazas, cada una junta más lento.', 3500);
-  else if (sel === 'zanahoria') { const n = ayudadas().filter(i => cerca(i, { f, c })).length; avisar(n ? '¡Productividad! ' + (n === 1 ? '1 verdura vecina trabaja' : n + ' verduras vecinas trabajan') + ' el doble de rápido.' : 'La Zanahoria acelera a las verduras pegadas a ella. Planta otras a su lado.', 4000); }
+  else if (sel === 'zanahoria') { const n = ayudadas().filter(i => cerca(i, { f, c })).length; avisar(n ? '¡Productividad! ' + (n === 1 ? '1 verdura vecina trabaja' : n + ' verduras vecinas trabajan') + ' el doble de rápido durante ' + INST.zanahoria.dura + ' segundos.' : 'La Zanahoria acelera ' + INST.zanahoria.dura + ' segundos a las verduras pegadas a ella. Plántala junto a otras.', 4000); }
   else if (INST[sel].cada && ayudadas().some(i => i.f === f && i.c === c)) avisar(d.nombre + ' trabaja el doble gracias a la Zanahoria.', 2600);
 });
 
@@ -524,7 +527,7 @@ function cuadro(now) {
   const senal = E3 ? guiar() : null;
   if (escena) E3.render(escena, now);
   else if (E3) E3.render({ cada: CADA, avance: N > 1 ? Math.max(0, st.oleada - 1) / (N - 1) : 0, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
-    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], impulsadas: ayudadas(), previa: estadoPrevia() || senal,
+    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], impulsadas: ayudadas(), duraZan: INST.zanahoria.dura, previa: estadoPrevia() || senal,
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);
 }
