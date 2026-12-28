@@ -8,7 +8,7 @@ export const LEE = 22;                     /* segundos que suele tomar leer y re
 export const CORTA = 45, LARGA = 150;      /* una oleada dura entre estos segundos */
 export const APENAS = 30;                  /* con menos que esto en el reloj ya no empieza otra */
 export const JUNTAS = 3;                   /* máximo de preguntas seguidas antes de una oleada */
-export const AVISO = 8, COLA = 26, PAUSA = 3;   /* para plantar antes del primer monstruo; para que el último cruce; entre oleada y pregunta */
+export const AVISO = 8, PRIMERO = 15, COLA = 26, PAUSA = 3;   /* para plantar antes del primer monstruo; para que el último cruce; entre oleada y pregunta */
 export const segundos = a => (MINUTOS.includes(Number(a && a.reloj)) ? Number(a.reloj) : POR_DEFECTO) * 60;
 
 /* T = segundos en el reloj, q = preguntas que faltan, g = respondidas desde la última oleada, fija = segundos por oleada que eligió
@@ -29,7 +29,8 @@ export function plan(dura, preguntas, fija = 0, lee = LEE, tope = LARGA) {
 }
 /* Los monstruos de una oleada. avance 0..1 según las preguntas; dif = { extra }; extra = los que llegan por respuestas falladas.
    Las oleadas largas vienen en hordas, con un respiro entre una y otra */
-export function armar({ dura, avance, n, dif = { extra: 0 }, extra = 0, ultima = false, filas = 5 }) {
+export function armar({ dura, avance, n, dif = { extra: 0 }, extra = 0, ultima = false, primera = false, filas = 5 }) {
+  if (primera) return practica(dura, dif.extra + extra);
   const V = Math.max(8, dura - AVISO - COLA), cada = 5.6 - avance * 2.1 - dif.extra * 0.6;
   const total = Math.max(2, 1 + Math.floor(V / cada)) + dif.extra + extra, hordas = total > 9 ? Math.min(4, Math.round(total / 6)) : 1, por = Math.ceil(total / hordas);
   const RESPIRO = 3, paso = Math.max(0.8, (V - (hordas - 1) * RESPIRO) / Math.max(1, total - 1)), l = [];
@@ -40,6 +41,14 @@ export function armar({ dura, avance, n, dif = { extra: 0 }, extra = 0, ultima =
   }
   return l;
 }
+/* La primera oleada es para aprender: más tiempo para plantar, menos monstruos y solo por las tres calles del centro */
+function practica(dura, extra) {
+  const V = Math.max(6, dura - PRIMERO - COLA), total = Math.min(6, 2 + Math.floor(V / 12)) + extra, paso = Math.max(1.5, V / Math.max(1, total - 1));
+  return Array.from({ length: total }, (_, k) => ({ tipo: 'alza', f: [2, 1, 3][k % 3], espera: k === 0 ? PRIMERO : paso, horda: false }));
+}
+/* Cuántas verduras se pueden usar tras superar «hechas» oleadas: 3 al empezar y 2 más cada vez (más, si la partida tiene pocas oleadas) */
+export const porOleada = olas => Math.max(2, Math.ceil(6 / Math.max(1, olas - 1)));
+export const abiertasEn = (hechas, olas) => olas <= 1 ? 9 : Math.min(9, 3 + hechas * porOleada(olas));
 /* Lo que lee el docente al abrir la sala */
 export function explica(dura, preguntas, fija) {
   const p = plan(dura, preguntas, fija), n = p.olas.length, junta = Math.max(0, ...p.olas.map(o => o.g)), s = p.tope;

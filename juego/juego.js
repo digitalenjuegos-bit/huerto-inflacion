@@ -22,7 +22,7 @@ import { crearCelebracion } from './celebrar.js';
 import { sonar, alternarMudo, estaMudo, callarEscena } from './sonido.js';
 import { oirSala, nivelSala, sonidoSala } from './musica.js';
 import { crearEscena } from './escena3d.js';
-import { segundos, decide, plan, armar, APENAS } from './oleadas.js';
+import { segundos, decide, plan, armar, porOleada, abiertasEn, APENAS, PRIMERO } from './oleadas.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -144,7 +144,33 @@ function armarOleada(n, extra) {
   const avance = N > 1 ? (n - 1) / (N - 1) : 0;
   escalaVida = dif.vida * (1 + avance * 0.6);
   duraOla = toca().dura || Math.max(APENAS, Math.min(TOPE, quedan()));
-  return armar({ dura: duraOla, avance, n, dif, extra, ultima: n === N, filas: FILAS });
+  return armar({ dura: duraOla, avance, n, dif, extra, ultima: n === N, primera: primera(), filas: FILAS });
+}
+/* ══════════ Arranque guiado ══════════
+   Las verduras se abren de a poco, la primera oleada es más suave y una mano señala las dos primeras siembras. Nada de esto toca la nota */
+if (st.olas == null) st.olas = sesion.estadoGuardado ? 1 : plan(quedan(), N - respondidas.size, FIJA).olas.length;   /* una partida guardada antes de este cambio sigue con las nueve */
+const MINIMO = 100, abiertas = () => abiertasEn(st.ola || 0, st.olas), abierta = k => ORDEN.indexOf(k) < abiertas();
+const primera = () => !(st.ola > 0) && st.olas > 1 && st.oleada < N;
+const oleadaDe = k => Math.max(0, Math.ceil((ORDEN.indexOf(k) - 2) / porOleada(st.olas))) + 1;
+function elegir(k) {
+  if (!abierta(k)) { avisar(INST[k].nombre + ' llega en la oleada ' + oleadaDe(k) + '.'); sonar.nada(); return; }
+  sel = k; barra();
+}
+/* Qué señala la mano: primero una Calabaza, después una Mazorca en la calle por donde viene el primer monstruo */
+let pasoGuia = '';
+function guia() {
+  if (st.fase !== 'oleada' || !primera() || !capa.hidden || pausado || mirando || cine || cerrada || terminado) return null;
+  const hay = k => st.inst.some(i => i.tipo === k), k = !hay('taller') ? 'taller' : !hay('torre') ? 'torre' : null;
+  if (!k || st.inst.length > 3 || st.monedas < INST[k].costo || recargas[k] > 0) return null;
+  const f = alzas.length ? alzas[0].f : porSalir.length ? porSalir[0].f : 2, c = (k === 'taller' ? [0, 1, 2] : [2, 1, 3, 0]).find(c => !instEn(f, c));
+  return c == null ? null : { k, f, c, carta: sel !== k };
+}
+function guiar() {
+  const g = guia(), m = $('mmGuia'); m.hidden = !g; if (!g) { pasoGuia = ''; return null; }
+  let x, y; if (g.carta) { const r = document.querySelector('.mm-carta[data-tipo=' + g.k + ']').getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + 6; } else ({ x, y } = E3.aPantalla(g.c + 0.5, g.f, 0.1));
+  m.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; m.classList.toggle('abajo', g.carta);
+  if (pasoGuia !== g.k) { if (g.k === 'torre') avisar('Ahora una Mazorca Bonos: dispara a los monstruos de su calle.', 4000); pasoGuia = g.k; }
+  return g.carta ? null : { f: g.f, c: g.c, tipo: g.k, ocupada: false, ok: true };   /* la casilla se pinta como con el ratón */
 }
 function empezarOleada() {
   if (cerrada || terminado) return;
@@ -152,9 +178,13 @@ function empezarOleada() {
   st.fase = 'oleada'; alzas = []; tiros = []; salidaT = 0;
   porSalir = armarOleada(st.oleada, st.extra); totalOleada = porSalir.length;
   if (!st.escobas) st.escobas = [true, true, true, true, true];
+  /* Nadie empieza una oleada sin poder plantar una Mazorca. Una sola vez por oleada, aunque recargue la página */
+  let fondo = 0; if (st.fondo !== st.oleada) { st.fondo = st.oleada; fondo = Math.max(0, MINIMO - st.monedas); st.monedas += fondo; }
+  const nuevas = st.ola > 0 ? ORDEN.slice(abiertasEn(st.ola - 1, st.olas), abiertas()).map(k => INST[k].nombre) : [];
   sonar.oleada();
   if (st.oleada === N) cartel('¡ÚLTIMA OLEADA!', 'Llegan todos los monstruos juntos');
-  else avisar('¡Oleada ' + ((st.ola || 0) + 1) + '! Los monstruos llegan en 8 segundos: planta tus verduras.');
+  else if (primera()) avisar('¡Oleada 1! Los monstruos llegan en ' + PRIMERO + ' segundos. Empieza con una Calabaza: junta monedas.', 5000);
+  else avisar('¡Oleada ' + ((st.ola || 0) + 1) + '! ' + (nuevas.length ? 'Nuevas: ' + nuevas.join(' y ') + '.' : 'Los monstruos llegan en 8 segundos.') + (fondo ? ' Fondo de emergencia: +' + fondo + ' monedas.' : ''), 4000);
   guardar(); hud();
 }
 function salirAlzas(dt) {
@@ -327,7 +357,8 @@ function barra() {
     ic.dataset.costo = d.costo;
     const [n1, n2] = d.nombre.split(' ');
     b.append(ic, el('b', null, n1), el('em', null, n2), el('small', null, '🪙 ' + d.costo + ' · ' + d.desc), el('i', 'mm-tecla', String(ORDEN.indexOf(k) + 1)));
-    b.addEventListener('click', () => { sel = k; barra(); });
+    if (!abierta(k)) { b.classList.add('cerrada'); b.querySelector('small').textContent = '🔒 Oleada ' + oleadaDe(k); b.title = d.nombre + ': llega en la oleada ' + oleadaDe(k); b.setAttribute('aria-label', b.title); ic.dataset.costo = '🔒'; }
+    b.addEventListener('click', () => elegir(k));
     bar.append(b);
   });
   const v = el('button', 'mm-carta mm-vender' + (sel === 'vender' ? ' sel' : '')); v.type = 'button';
@@ -368,7 +399,7 @@ function estadoPrevia() {
 addEventListener('keydown', e => {
   if (cine) { if (e.key === 'Escape') cortarCine(); return; }
   if (cerrada || portada || terminado || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
-  if (e.key >= '1' && e.key <= '9') { sel = ORDEN[+e.key - 1]; barra(); }
+  if (e.key >= '1' && e.key <= '9') elegir(ORDEN[+e.key - 1]);
   else if (e.key === '0') { sel = 'vender'; barra(); }
   else if (e.code === 'Space') { e.preventDefault(); $('mmPausa').click(); }
   else if (e.key === 'v' || e.key === 'V') $('mmRapido').click();
@@ -469,9 +500,10 @@ function cuadro(now) {
   }
   barraOleada(); nivelSala(pausado ? 0 : capa.hidden ? 1 : 0.5);
   const escena = cine ? E3.cine.cuadro(pausado || mirando ? 0 : dt) : null; if (cine && !escena) cortarCine();
+  const senal = E3 ? guiar() : null;
   if (escena) E3.render(escena, now);
   else if (E3) E3.render({ cada: CADA, avance: N > 1 ? (st.oleada - 1) / (N - 1) : 0, puestos: st.puestos, escobas: st.escobas, inst: st.inst, alzas, tiros, barridas, sacudir,
-    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia(),
+    avisos: st.fase === 'oleada' ? [...new Set(porSalir.slice(0, 2).map(x => x.f))] : [], previa: estadoPrevia() || senal,
     vidaBurbuja: ALZAS.blindada.vida * escalaVida * 0.4 }, now);
   if (corriendo) requestAnimationFrame(cuadro);
 }
@@ -489,4 +521,4 @@ if (st.fase === 'oleada' || st.fase === 'listo') {
 } else if (!respondidas.size && !sesion.estadoGuardado && !(comun && pasado() > 20)) verCine(ev => E3.cine.entrada(ev)).then(() => { if (!cerrada && !terminado) siguiente(); });   /* partida nueva; quien llega tarde a la sala va directo a la pregunta */
 else siguiente();
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
-window.__mm = { get cine() { return cine; }, verCine, cortarCine, get musica() { return sonidoSala(); }, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
+window.__mm = { get cine() { return cine; }, verCine, cortarCine, get musica() { return sonidoSala(); }, sala, quedan, toca, seAcabo, seguir, get duraOla() { return duraOla; }, get DURA() { return DURA; }, get terminado() { return terminado; }, responder, siguiente, get respondidas() { return respondidas; }, recargas, get velocidad() { return velocidad; }, get st() { return st; }, E3, centro: (f, c) => E3.aPantalla(c + 0.5, f, 0.1), get alzas() { return alzas; }, abiertas, abierta, guia, sesion, INST, paso, empezarOleada, get fase() { return st.fase; } };   /* solo para pruebas */
