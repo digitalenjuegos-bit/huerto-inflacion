@@ -59,5 +59,5 @@ export function explica(dura, preguntas, fija) {
   const p = plan(dura, preguntas, fija), n = p.olas.length, junta = Math.max(0, ...p.olas.map(o => o.g)), s = p.tope;
   const media = s < 60 ? s + ' segundos' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '');
   return 'La partida dura como máximo ' + Math.round(dura / 60) + ' minutos. Empieza con una oleada de práctica, sin pregunta. Después, con ' + preguntas + (preguntas === 1 ? ' pregunta hay ' : ' preguntas hay ') + (n === 1 ? '1 oleada' : 'unas ' + n + ' oleadas') + ' de hasta ' + media +
-    (junta > 1 ? ', con ' + junta + ' preguntas antes de cada una' : ', una por pregunta') + '. Las preguntas que falten al acabarse el reloj se responden después, sin oleadas: el reloj no baja la nota.' + (p.sobra < -5 || p.sinOla ? ' Son muchas preguntas para este tiempo: con más minutos o menos preguntas se juega mejor.' : '');
+    (junta > 1 ? ', con ' + junta + ' preguntas antes de cada una' : ', una por pregunta') + '. Al acabarse el reloj, en la sala sale el podio y la partida se cierra; en una tarea, las preguntas que falten se responden después, sin oleadas.' + (p.sobra < -5 || p.sinOla ? ' Son muchas preguntas para este tiempo: con más minutos o menos preguntas se juega mejor.' : '');
 }

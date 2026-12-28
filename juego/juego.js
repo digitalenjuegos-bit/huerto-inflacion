@@ -88,7 +88,7 @@ $('mmComoCerrar').addEventListener('click', () => { $('mmComoCapa').hidden = tru
 let estabaEnPausa = false, pausado = false, mirando = false;   /* mirando: el podio está a la vista */
 const sesion = await iniciarEvaluacion({
   raiz: $('inicio'),
-  reglasExtra: 'La partida va por oleadas y tiene reloj. Empieza directo con la primera oleada. Después, antes de cada una respondes una pregunta (o dos o tres, si son muchas): si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado. Si el reloj llega a cero se acaban las oleadas, pero respondes con calma lo que falte: el reloj no baja tu nota.',
+  reglasExtra: 'La partida va por oleadas y tiene reloj. Empieza directo con la primera oleada. Después, antes de cada una respondes una pregunta (o dos o tres, si son muchas): si aciertas recibes 150 monedas; si fallas, solo 50 y llegan más monstruos. Invierte tus monedas en verduras defensoras para que los monstruos de la inflación no cierren los 5 puestos del mercado. Si el reloj llega a cero se acaban las oleadas: en una tarea respondes con calma lo que falte; en la sala de clase sale el podio y la partida se cierra.',
   alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; },
   alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); }
 });
@@ -130,11 +130,11 @@ function correrReloj(dt) {
 /* El reloj llegó a cero: los monstruos se van y los puestos quedan como están. Las preguntas que falten siguen, sin oleadas */
 function seAcabo() {
   if (st.agotado) return; st.agotado = true; st.reloj = pasado();
-  const faltan = N - respondidas.size, sub = faltan ? 'Responde con calma lo que te falta: ' + (faltan === 1 ? '1 pregunta' : faltan + ' preguntas') : 'El mercado cerró por hoy';
+  const faltan = N - respondidas.size, sub = sala && !sala.solo ? 'Sale el podio y la partida se cierra' : faltan ? 'Responde con calma lo que te falta: ' + (faltan === 1 ? '1 pregunta' : faltan + ' preguntas') : 'El mercado cerró por hoy';
   if (st.fase === 'oleada') {
     alzas.forEach(a => chispear(a.x, a.f, ALZAS[a.tipo].color, 8)); alzas = []; porSalir = []; barridas = []; superada();
     cartel('¡SE ACABÓ EL TIEMPO!', sub); sonar.oleada(); setTimeout(siguiente, 2400);
-  } else { guardar(); hud(); if (faltan) avisar('Se acabó el tiempo de las oleadas. Responde con calma lo que te falta.', 5000); }
+  } else { guardar(); hud(); if (sala && !sala.solo) avisar('Se acabó el tiempo: sale el podio y la partida se cierra.', 5000); else if (faltan) avisar('Se acabó el tiempo de las oleadas. Responde con calma lo que te falta.', 5000); }
 }
 
 /* ══════════ Oleadas ══════════ */
